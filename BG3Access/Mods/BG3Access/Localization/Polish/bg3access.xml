@@ -1411,6 +1411,10 @@
   <content contentuid="BG3AccessCameraReachEdge" version="1">Granica zasięgu kamery</content>
   <content contentuid="BG3AccessCursorAtReachEdge" version="1">[1] jest poza zasięgiem kamery; kursor na jego granicy, [2] od celu</content>
   <content contentuid="BG3AccessRandomLookNone" version="1">jeszcze nie utworzono</content>
+  <content contentuid="BG3AccessWalkArrived" version="1">Na miejscu</content>
+  <content contentuid="BG3AccessAlreadyThere" version="1">już na miejscu</content>
+  <content contentuid="BG3AccessArrivedActsOnIt" version="1">Na miejscu; cel jest blisko, Enter działa na niego</content>
+  <content contentuid="BG3AccessRouteFall" version="1">na drodze: upadek z wysokości [1]</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter na klawiaturze numerycznej</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>

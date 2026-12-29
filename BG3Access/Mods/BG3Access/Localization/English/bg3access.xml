@@ -1411,6 +1411,10 @@
   <content contentuid="BG3AccessCameraReachEdge" version="1">Edge of the camera's reach</content>
   <content contentuid="BG3AccessCursorAtReachEdge" version="1">[1] is beyond the camera's reach; cursor at its edge, [2] from it</content>
   <content contentuid="BG3AccessRandomLookNone" version="1">none made yet</content>
+  <content contentuid="BG3AccessWalkArrived" version="1">Arrived</content>
+  <content contentuid="BG3AccessAlreadyThere" version="1">already there</content>
+  <content contentuid="BG3AccessArrivedActsOnIt" version="1">Arrived; the target is near, Enter acts on it</content>
+  <content contentuid="BG3AccessRouteFall" version="1">on the way: a fall of [1]</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Keypad Enter</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>

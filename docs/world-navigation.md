@@ -1438,6 +1438,36 @@ sit on the pod itself and Backspace said "no path". Objects with no ground at th
 same treatment. When the story moves
 on, the objective and the targets change with it. Quest rows are left out of Everything.
 
+**Walks say how they ended (2026-12-25).** Until then only the journal knew of a walk that stopped on its way: 88 of
+205 walks of one evening. Every walk out of a fight has a word at its end ("Arrived"), queued. One that stops more
+than `STOPPED_SHORT` (3 m) from its goal is first ordered again, to the same spot, at most three times and only
+while each order brings it 3 m nearer (`goOn`, 2026-12-28); then "The walk stopped, 18 metres to go". A screen or a dialogue
+on the way leaves going on to the player. The game's own save does not, though it takes the HUD away for a second and
+stops the walk: the state it is in then is `Save` (`h.savedSince`, 2026-12-29). The watch ends with the player's next
+action or turn, and when another character is chosen: until 2026-12-29 the new one's place was measured against the
+last one's goal. "Enter acts on it" is not said of what can only be climbed on or pushed (`h.hasUse`). A drop of 4 m or
+more on the route is said before it.
+
+**Enter on a quest target acts on its object (2026-12-25).** Until then acting on a target only ever
+walked, so beside the transponder that ends the prologue nothing could be done from the quest
+row, and the player ran round it for an evening. `h.questThing` gives the object a target stands
+for once the party has it in sight: a target from the journal or the scripts names it (`thing`),
+the map's own marker does not (its `GameObject` has an empty `EntityUUID`, read live), but one
+set on an object lies exactly where the object stands (`THING_AT`, 0.5 m). Enter then acts as on any
+object, the game's own task walking there; never on an enemy or a party member. Out of sight it
+walks as before, and arriving says "Enter acts on it". In a fight the game's refusal is said, as
+for any object. Delete still only walks.
+
+**The character's own place in a route.** The game's search takes the free ground nearest the
+point within `CloseEnoughMax`; it does not stop at the first ground that is near enough, and the
+spot the character's own body stands on is not free to it. Beside a target it therefore found the
+other side (1.6 m from the transponder: a route of 5.6 m), and from there the first side again.
+`h.path` now answers `here`, a route of no length, when the character stands as near as was asked
+and the found end is not half a metre nearer (`HERE_GAIN`). Said as "already there"; nothing is
+walked. Adding the character to the request's `IgnoreEntities` only moved the end half a metre
+(tried live), so the comparison is ours. An object's own approach is left to the game; the walk
+to one stops within 2 m by the same comparison.
+
 - The quests come from the HUD's own journal list (`CurrentPlayer.JournalItemContainers` ->
   `QuestViews` -> `Quest.Title`, `IsMainQuest`, `Objectives` with `Description` handle and
   `IsCompleted`), which is current whether or not the journal was opened. The quest id comes

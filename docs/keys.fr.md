@@ -323,8 +323,11 @@ déplacé le curseur (W, A, S, D, Ctrl+Virgule et Ctrl+Point), l'objet sous le c
   cible en vue et à 50 m au plus est le clic du jeu lui-même, et le jeu y marche ; pour tout le
   reste, le mod marche jusque-là en suivant l'itinéraire du jeu, même hors de vue, et l'utilise à
   l'arrivée. Si elle est hors de vue à l'arrivée, c'est annoncé et rien n'est utilisé. Sur une
-  quête dans Cibles de quête, Entrée marche vers son objectif actuel ; pour un objectif dans une
-  autre zone, le mod indique vers quel point de passage faire un voyage rapide.
+  quête dans Cibles de quête, Entrée utilise l'objet que désigne son objectif actuel dès que votre
+  groupe le voit, et marche vers lui avant cela ; pour un objectif dans une autre zone, le mod
+  indique vers quel point de passage faire un voyage rapide.
+  La fin d'une marche est annoncée : « Arrivée », ou la distance qui reste si le personnage s'est
+  arrêté avant. Une chute qui blesse est annoncée avant le départ.
 - Suppr : seulement y marcher, sans jamais l'utiliser : pour se tenir devant une porte
   sans l'ouvrir, ou à côté de quelqu'un sans lui parler. Après un pas dans le scanner, la marche
   suit l'itinéraire du jeu lui-même, même hors de vue, étape par étape jusqu'à l'arrivée.

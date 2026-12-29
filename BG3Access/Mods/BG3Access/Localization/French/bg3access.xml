@@ -1411,6 +1411,10 @@
   <content contentuid="BG3AccessLiftUpperEnd" version="1">extrémité haute</content>
   <content contentuid="BG3AccessLiftOnPlatform" version="1">sur la plateforme</content>
   <content contentuid="BG3AccessRandomLookNone" version="1">aucune créée pour l'instant</content>
+  <content contentuid="BG3AccessWalkArrived" version="1">Arrivée</content>
+  <content contentuid="BG3AccessAlreadyThere" version="1">déjà sur place</content>
+  <content contentuid="BG3AccessArrivedActsOnIt" version="1">Arrivée ; la cible est proche, Entrée agit dessus</content>
+  <content contentuid="BG3AccessRouteFall" version="1">sur le chemin : une chute de [1]</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Entrée du pavé numérique</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Échap</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Retour arrière</content>

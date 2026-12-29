@@ -283,8 +283,9 @@ Ctrl+Period), the object under the cursor, else the ground there.
 - Enter or I: walk there and use it (talk, open, take, attack), as clicking on it. A target in sight
   and within 50 m is the game's own click, and the game walks there; anything else the mod walks
   to along the game's route, even out of sight, and uses on arrival. If it is out of sight when
-  you get there, that is said and nothing is used. On a quest in Quest targets, Enter walks
-  toward its current target; a target in another area says which waypoint to fast travel to.
+  you get there, that is said and nothing is used. On a quest in Quest targets, Enter uses the
+  object its current target stands for once your party sees it, and walks toward it before that;
+  a target in another area says which waypoint to fast travel to.
 - Delete: only walk there, never use it: to stand at a door without opening it, or beside a
   person without talking. After a scanner step the walk follows the game's own route, even out
   of sight, leg by leg until you arrive.
@@ -296,6 +297,8 @@ Ctrl+Period), the object under the cursor, else the ground there.
   with the game's Jump when the game allows it, then walks on. Off, or when the game will not, it
   puts the cursor on the landing and says what to do: Ctrl+Z readies the
   game's Jump, Enter jumps. When a shut door closes the way, it walks to the door.
+  The end of a walk is said: "Arrived", or how far is left when the character stopped before it.
+  A fall that hurts is said before you set off.
 - Passages on the way (a hatch, a stone door, a burrow into another part of the level): when
   the game routes through one, the walk goes through it like a click there, and the route says
   "through a hatch" once you have seen it ("through a passage" before). When the game has no

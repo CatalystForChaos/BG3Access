@@ -627,6 +627,13 @@ do
         "a click not made says why, and no attack: " .. h.last())
     h.clicks = nil
 end
+-- Delete where the character stands plans no move (h.path's `here`).
+do
+    local w = fixture()
+    w.state.inCombat = true; w.state.acting = { "Tav" }; w.state.myTurn = true; w.tick()
+    local own = { cursor = { 0, 0, 0 }, route = function() return { reached = true, here = true, cost = 0, nodes = {} } end }
+    check(w.combat.action("move", own) and w.last() == "already there" and w.combat.action("move", own), "no way to walk: " .. w.last())
+end
 -- I on a breakable object with nothing readied attacks it as a sighted click does, out of a fight
 -- too, once a press (a spider-silk cocoon, 2026-12-11: the world's interaction readied the attack
 -- and never struck). An object the game offers no attack on is not clicked; any other object is
@@ -1689,6 +1696,23 @@ do
         h.answerSettled, h.preview, h.time, me.ClientCharacter, me.CombatParticipant, me.SpellCastIsCasting = table.unpack(kept, 1, 6)
         fired = {}
     end
+    -- A Shift or Ctrl the game still counts as held is let go before I acts: climbing and attack mode
+    -- (2026-12-27 and 28: I only walked, or attacked). Not on the pad, whose releases toggle them.
+    fired = {}
+    me.ClientCharacter = { InputController = { Flags = "Initialized" } }
+    h.leaveModes()
+    check(table.concat(fired, " ") == "ClimbingToggle- DestructionToggle-", "both modes are left: " .. table.concat(fired, " "))
+    -- And before a click, which they would turn into a climb or an attack.
+    fired = {}
+    check(h.useOn(me), "a click with a mode on")
+    frame(); frame(); frame()
+    check(table.concat(fired, " ") == "ClimbingToggle- DestructionToggle- Action1+ Action1-",
+        "the modes are left first: " .. table.concat(fired, " "))
+    fired = {}
+    me.ClientCharacter = { InputController = { Flags = "ControllerMode, Initialized" } }
+    h.leaveModes()
+    check(#fired == 0, "not in the game's controller mode")
+    me.ClientCharacter = nil
     -- A move in a fight: the readied action is cancelled first, then Action1 on the point.
     fired = {}
     local cancelled = 0

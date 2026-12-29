@@ -1171,6 +1171,7 @@ function M.new(host)
         c.partial = nil
         local route = ctx.route()
         if not route or not route.reached then c.plan = nil; say(T("NoPathToCursor", "No path to cursor")); return true end
+        if route.here then c.plan = nil; say(T("AlreadyThere", "already there")); return true end
         local left = s.resources and s.resources.movement
         local text
         -- With the confirmation off, a spot the cursor came to rest on had its path and cost said

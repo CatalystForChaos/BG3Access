@@ -921,6 +921,7 @@ function M.new()
             h.gameState=state; h.gameStateAt=h.time(); h.filmSaid=nil
             h.playtest("game-state",{state=state})
         end
+        if state=="Save" then h.savingAt=h.time() end
         if state=="PrepareRunning" or state=="Movie" then
             if not h.filmSaid and h.time()-h.gameStateAt>=FILM_AFTER
                 and _G.Pad.readerScope(_G.Pad.findWidgets())=="world" then
@@ -1366,6 +1367,31 @@ function M.new()
     -- otherwise), to tell which door shuts the way (h.doorOnWay). Never walked as it stands.
     -- source: plan from that point instead of where the character stands (SourceAdjusted, which
     -- the game's search starts from; see the radar's nav.path).
+    -- The character's own place is never the end of the game's search: it takes the free ground
+    -- nearest the point, within CloseEnoughMax, and the spot its own body stands on is not free
+    -- (live 2026-12-25 on the Nautiloid, 1.6 m from the transponder: a route of 5.6 m round it to
+    -- the other side, and back again from there, so every press of I ran on until the movement
+    -- was gone; a search to the ground under its feet finds nothing at all). So a character that
+    -- stands as near as the request asks, and whom the found end would not bring HERE_GAIN metres
+    -- nearer, is there already: a route of no length, `here`. HERE_SPOT is how near counts for
+    -- bare ground, as for a found end below. An object's own approach (target) is left to the game.
+    local HERE_GAIN,HERE_SPOT=0.5,0.6
+    -- What a fall costs the game's own search (its ExtraData: from 4 m on it hurts, and is worth a way
+    -- round of 1000 m and more, a deadly one of 10000). The extender's request knows no fall that
+    -- hurts, so a route of ours could lead down one the game walks round (read off the path of a
+    -- walking character, 2026-12-28).
+    local FALL_HURTS,falls=4,nil
+    local function fallCosts()
+        if falls==nil then
+            falls=soft(function()
+                local x=Ext.Stats.GetStatsManager().ExtraData
+                return {least=x.FallDamageMinimumDistance,most=x.FallDamageMaximumDistance,cost=x.FallMinDamagePathfindingCost,
+                    worst=x.FallMaxDamagePathfindingCost,dead=x.FallDeadPathfindingCost}
+            end) or false
+            if falls and tonumber(falls.least) and falls.least>0 then FALL_HURTS=falls.least else falls=false end
+        end
+        return falls
+    end
     function h.path(from,to,entity,target,near,horizon,doors,source)
         h.betweenSearches()
         local began=h.time()
@@ -1392,6 +1418,14 @@ function M.new()
             -- game's click searches are: both ends, no second horizon.
             path.IsBidirectionalSearch=true; path.SearchHorizon2=0
             path.SearchHorizon=horizon or 32000
+            local fall=fallCosts()
+            if fall then
+                soft(function()
+                    path.FallDamageMinimumDistance=fall.least; path.FallDamageDistanceEstimate=fall.most
+                    path.FallMinDamagePathfindingCost=fall.cost; path.FallMaxDamagePathfindingCost=fall.worst
+                    path.FallDeadPathfindingCost=math.floor(fall.dead)
+                end)
+            end
             if doors then path.CheckLockedDoors=false end
             if source then path.SourceOriginal=source; path.SourceAdjusted=source end
             -- Out of a fight, the player's weighting: dangerous surfaces by the character's own
@@ -1416,11 +1450,12 @@ function M.new()
             -- to the first passage, the part the legs are cut from; the rest is walked after it
             -- by the game. passages lists each one: its item, where it stands, where it lands.
             local nodes,all,ladders,seenPortal,passages={},{},0,{},{}
-            local crossings={}
+            local crossings,atPortal={},{}
             for i,node in ipairs(path.Nodes) do
                 all[i]=copy(node.Position)
                 local portal=node.Portal and tostring(node.Portal)
-                if portal and portal~="" and not portal:find("0000000000000000",1,true) and not seenPortal[portal] then
+                if portal and portal~="" and not portal:find("0000000000000000",1,true) then atPortal[i]=true end
+                if atPortal[i] and not seenPortal[portal] then
                     seenPortal[portal]=true
                     local ladder=soft(function() return node.Portal.Ladder~=nil end)
                     if ladder==false and i<#path.Nodes then
@@ -1447,8 +1482,17 @@ function M.new()
                 targetEntity=target and uuid(target),
                 closeEnoughMin=path.CloseEnoughMin,closeEnoughMax=path.CloseEnoughMax,reached=reached==true,
                 horizon=horizon,doors=doors or nil,weighted=weighted}
-            local cost=0; local last=from
+            local stands=not target and (source or entity and _G.Nav.positionOf(entity)) or nil
+            local away=stands and distance(stands,to)
+            if away and away<=(near and near+0.5 or HERE_SPOT) and not (reached and gap<=away-HERE_GAIN) then
+                h.lastPath.here=true; h.lastPath.reached=true
+                return {reached=true,here=true,cost=0,nodes={},destination=copy(stands),straight=true,ladders=0}
+            end
+            local cost=0; local last=from; local drop
             for i,p in ipairs(all) do
+                -- A step down that hurts, and is no ladder or passage: the first of the route.
+                if i>1 and not drop and not atPortal[i] and not atPortal[i-1] and last[2]-p[2]>=FALL_HURTS
+                    and math.sqrt((p[1]-last[1])^2+(p[3]-last[3])^2)<=last[2]-p[2] then drop={height=last[2]-p[2],at=cost} end
                 if not crossings[i-1] then cost=cost+distance(last,p) end
                 last=p
             end
@@ -1464,7 +1508,7 @@ function M.new()
                 length=path.Nodes[#all].Distance; cost=length*factor
             end
             return {reached=reached==true,cost=cost,length=length,marks=marks,nodes=nodes,destination=endpoint,straight=#all<=2 and reached==true,
-                ladders=ladders,passages=#passages>0 and passages or nil,errorCause=tonumber(tostring(path.ErrorCause))}
+                ladders=ladders,passages=#passages>0 and passages or nil,errorCause=tonumber(tostring(path.ErrorCause)),drop=drop}
         end)
         Ext.Level.ReleasePath(path)
         if not ok then h.lastPath={from=copy(from),to=copy(to),reason=tostring(result)} end
@@ -1548,7 +1592,8 @@ function M.new()
     -- and stop after RING_BUDGET seconds. A background search (Ext.Level.BeginPathfinding) is
     -- no cure: the game gives it a few ms a frame, so 25 at once took 16 s (live, same day).
     local RINGS={1.5,3,5}
-    local LONG_HORIZON=256000
+    -- The game keeps it in 16 bits: 256000, asked for until 2026-12-25, became 59392 without a word.
+    local LONG_HORIZON=65535
     local AROUND,FAST_FAIL,RING_BUDGET=6,10,0.3
     function h.reach(from,to,entity,target,near)
         local route=h.path(from,to,entity,target,near)
@@ -2400,6 +2445,7 @@ function M.new()
             if snapshot.entities[id]==nil then snapshot.entities[id]=kind; h.cameraOnly[id]=true end
         end
     end
+    function h.sideOf(entity,kind) return sided(entity,kind or "neutrals") end
     function h.targetItem(entity)
         local id=entity and uuid(entity)
         if not id then return nil end
@@ -2438,6 +2484,47 @@ function M.new()
         local kind=h.visible[id]
         if not kind or h.time()-h.sightAt>1.2 or not actor or actor.context~=h.scene then return nil end
         local entity=Ext.Entity.Get(id); return entity and record(entity,id,kind) or nil
+    end
+    -- The object a quest target stands for, as the scanner lists it, once the party has it in
+    -- sight: I on the target then acts on it, as a click on it does, and does not only walk there
+    -- (live 2026-12-25: the transponder that ends the prologue, 1.6 m away and usable, was only
+    -- ever walked round). A target from the journal or the scripts names its object (`thing`);
+    -- the map's own marker carries none (its GameObject has an empty EntityUUID), but one set on
+    -- an object lies exactly where the object stands. Never an enemy, which would be an attack
+    -- nobody asked for, nor the party itself.
+    local THING_AT=0.5
+    -- Whether Enter has anything to do with a thing. Not with one that can only be climbed on or pushed, a crate
+    -- that is no container: its menu has "Climb" alone, and the game just walks there (live 2026-12-29).
+    function h.hasUse(item)
+        local entity=item and item.entity
+        local components=entity and facts(entity,item.id).components or {}
+        return not components["eoc::item_template::ClimbOnComponent"] or components.UseAction~=nil or holds(components)
+    end
+    -- Whether the game has been saving since then (h.context reads its state with every look).
+    function h.savedSince(at) return h.savingAt~=nil and h.savingAt>=at-1 end
+    function h.questThing(target,actor)
+        if not target or not target.questMarker or target.explore or target.travel or target.otherLevel
+            or not actor or actor.context~=h.scene or h.time()-h.sightAt>1.2 then return nil end
+        local function known(id)
+            local kind=h.visible[id]
+            if not kind or id==actor.id then return nil end
+            local entity=soft(function() return Ext.Entity.Get(id) end)
+            local item=entity and record(entity,id,kind)
+            if not item or item.party then return nil end
+            return sided(entity,item.kind)~="enemies" and item or nil
+        end
+        if target.thing then return known(target.thing) end
+        local best,gap
+        for id in pairs(h.visible) do
+            local entity=soft(function() return Ext.Entity.Get(id) end)
+            local p=entity and soft(function() return _G.Nav.positionOf(entity) end)
+            local d=p and distance(p,target.position)
+            if d and d<=THING_AT and (not gap or d<gap) then
+                local item=known(id)
+                if item then best,gap=item,d end
+            end
+        end
+        return best
     end
     -- The fog-of-war frontier (a11y-world-frontier), cached for key-press bursts. Walkable
     -- ground is the AI grid only: unexplored ground is never given away as seen.
@@ -3811,7 +3898,7 @@ function M.new()
                     for _,m in ipairs(ok and type(marks)=="table" and marks or {}) do
                         local id=uuid(m.entity)
                         if id and type(m.pos)=="table" then
-                            target(r,{id="objective/"..tostring(m.marker).."/"..id,position=copy(m.pos),journal=true,
+                            target(r,{id="objective/"..tostring(m.marker).."/"..id,position=copy(m.pos),journal=true,thing=id,
                                 name=h.seen(id) and m.name or h.translate("h036798aag09c4g43abg9d5dg1e2c5153d973","target")})
                         end
                     end
@@ -3876,8 +3963,9 @@ function M.new()
                         else name=h.translate("h036798aag09c4g43abg9d5dg1e2c5153d973","target") end
                     end
                     if open and p and allowed(p) then
+                        -- In a chest or on a body the object to act on is that chest or body.
                         target(r,{id="trigger/"..id,position=copy(p),trigger=true,act=act,storyTarget=storyTarget==true,
-                            body=body,name=name})
+                            body=body,name=name,thing=s and s.holderName and s.holder or id})
                     end
                 end
             end
@@ -3895,7 +3983,7 @@ function M.new()
                     and onMap(p) and (not here or distance(here,p)<=range) then
                     loose=loose or {id="questrow/story",kind="quests",questRow=true,visible=true,marker=true,storyRow=true,
                         name=h.translate("OtherStoryItems","Other story items"),targets={},rank=-1}
-                    target(loose,{id="story/"..s.id,position=p,storyTarget=true,
+                    target(loose,{id="story/"..s.id,position=p,storyTarget=true,thing=s.id,
                         name=loca(s.name) or h.translate("h489da407g8c63g442bgb59dg4f13763ceedd","story item")})
                 end
             end
@@ -4749,6 +4837,11 @@ function M.new()
         -- otherwise the plain refusal stands (blindadventurer, review of #29, 2026-12-11).
         local walking=(h.movedAt and h.time()-h.movedAt<WALK_RECENT) or (h.walkSentAt and h.time()-h.walkSentAt<WALK_SENT)
         if not ok and detail=="input controller inactive" and walking then return false,h.translate("StillOnTheWay","Still on the way") end
+        -- An attack preview nobody readied: the game's attack mode. Left now, it is gone for the next order.
+        if not ok and detail=="spell preview owns movement" then
+            local ui=_G.WorldUI
+            if ui and ui.combatHost and ui.combatHost.leaveModes and not (ui.combat and ui.combat.armed) then ui.combatHost.leaveModes() end
+        end
         return ok,moveOnly and h.translate("MovementUnavailable", "Movement unavailable")
             or h.translate("InteractionUnavailable", "Interaction unavailable")
     end
@@ -4788,22 +4881,43 @@ function M.new()
     -- the rest) refuses; any other is logged and the interaction goes ahead.
     local OBJECT_TASKS={ItemUse=true,ItemUseRemotely=true,ItemInteractArea=true,Loot=true,PickUp=true,Dialog=true,
         Lockpick=true,DisarmTrap=true,Pickpocket=true,Listen=true,ClimbTo=true}
+    local function taskOf(actor,which)
+        return soft(function() return tostring(actor.entity.ClientCharacter.InputController[which].TaskType) end)
+    end
+    -- done(ok,why,walks): walks when the game does nothing with the object but walk there.
     -- heard(result): what came of using it ("done", "locked", "refused"; h.accept), for a caller
     -- with words of its own for that.
     function h.actChecked(actor,point,target,done,heard)
+        local ui=_G.WorldUI
+        -- A Shift or Ctrl the game still counts as held (a11y-combat-host, leaveModes).
+        if ui and ui.combatHost and ui.combatHost.leaveModes then ui.combatHost.leaveModes() end
         gameAnswer(target,function(p)
+            local task=taskOf(actor,"PreviewTask")
             if p and p.canExecute==false and reasonOf(p) then
-                local task=soft(function() return tostring(actor.entity.ClientCharacter.InputController.PreviewTask.TaskType) end)
                 if OBJECT_TASKS[task] then
                     h.diagnostic("interaction-refused",{target=uuid(target),task=task,reasons=p.info})
                     done(false,reasonOf(p)); return
                 end
                 h.diagnostic("interaction-preview-other",{target=uuid(target),task=task,reasons=p.info})
             end
+            -- An attack as the answer to "interact", with nothing readied and on someone or something
+            -- that is no enemy, is the game's attack mode and never what was asked for.
+            local id=uuid(target)
+            if task=="Spell" and not (ui and ui.combat and ui.combat.armed) and h.sideOf(target,id and h.visible[id])~="enemies" then
+                h.diagnostic("interaction-attack-refused",{target=id,reasons=p and p.info})
+                done(false,reasonOf(p)); return
+            end
             local ok,why=h.act(actor,point,target,false)
             if ok then h.useOrdered={id=uuid(target),actor=actor.id,at=h.time(),heard=heard} end
             local far=actor.position and distance(actor.position,point)>ACT_REACH
-            if ok and far then h.actWatch={at=h.time(),from=copy(actor.position),target=target,id=uuid(target),actor=actor.id,
+            -- The task the game took, attached to the character as soon as it is installed. Walking
+            -- there is all it does with a thing it has no use for: no interaction, and said as what it is.
+            local walks=ok and taskOf(actor,"RunningTask")=="MoveTo" or nil
+            if walks then
+                h.diagnostic("interaction-walks-only",{target=id,far=far})
+                done(far==true,nil,far and true or nil); return
+            end
+            if ok and far then h.actWatch={at=h.time(),from=copy(actor.position),target=target,id=id,actor=actor.id,
                 entity=actor.entity,point=copy(point)} end
             done(ok,why)
         end)
