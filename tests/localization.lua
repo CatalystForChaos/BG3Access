@@ -137,8 +137,8 @@ language.layout = "qwertz"
 check(language.keyLabel("CTRL + Z") == "CTRL + Y", "QWERTZ swaps Y and Z")
 -- A key named in a sentence (the action bar's number keys): the printed sign where the layout
 -- has another one there, else the language's word.
-check(language.keyWord("BACKSLASH", "KeyBackslash", "Backslash") == "#" and language.keyWord("MINUS", "NumberKeyMinus", "Minus") == "ß",
-    "QWERTZ names the key left of Enter # and the one after 0 ß")
+check(language.keyWord("BACKSLASH", "KeyBackslash", "Backslash") == language.t("KeySignHash", "hash") and language.keyWord("MINUS", "NumberKeyMinus", "Minus") == "ß",
+    "QWERTZ names the key left of Enter by the hash's word and the one after 0 ß")
 -- A sign a screen reader may not say ("´") is named by the language's word instead; and a lone
 -- "-" or "=" in a game label (a keypad key) is left as the game wrote it.
 check(language.keyWord("EQUALS", "NumberKeyEquals", "Equals") ~= "´" and language.keyLabel("Num -") == "Num -"
@@ -171,7 +171,7 @@ language.layout = "auto"
 -- 2026-12-20: the lobby's slots, kick and the character assignment's arrows, in all five
 -- languages). A bare "%" before a word ("[1] % de chances") is no placeholder; a space flag
 -- is left out of the pattern for that reason.
-for _, name in ipairs({ "English", "French", "German", "Polish", "Russian" }) do
+for _, name in ipairs({ "English", "French", "German", "Korean", "Polish", "Russian" }) do
     for handle, text in pairs(Fixture.read(root, name)) do
         local spec = text:match("%%[-+#0]*%d*%.?%d*[cdiouxXeEfgGqs]")
         check(not spec, name .. " " .. handle .. " has a printf placeholder " .. tostring(spec) .. "; write [1], [2]: " .. text)
@@ -184,6 +184,31 @@ language.lang = "de"
 check(language.keyboardLayout() == "qwertz" and language.keyName("Y") == "Z" and language.keyLabel("CTRL + Z") == "CTRL + Z",
     "German names the mod's keys as printed on QWERTZ and leaves the game's labels alone")
 language.lang = "fr"
+-- Where the extender can tell what the player's own keyboard prints (Ext.Input.GetKeyLabel, the Mac),
+-- nothing is guessed from the language, and the game's labels are known to be by place: the jump is
+-- "STRG + Z" on a German keyboard too, where the key there has a Y on it (2026-12-25).
+do
+    language = Fixture.install(root, "German")
+    WorldKeys = assert(loadfile(root .. "/lua/a11y-world-keys.lua"))()
+    local german = { [4] = "A", [16] = "M", [17] = "N", [28] = "Z", [29] = "Y", [45] = "ß", [46] = "´", [49] = "#", [51] = "Ö", [54] = ",", [56] = "-" }
+    Ext.Input = { GetKeyLabel = function(place) return german[place] or "" end }
+    check(language.keyName("Y") == "Z" and language.keyName("SEMICOLON") == "Ö" and language.keyName("COMMA") == "Komma"
+        and language.keyName("SLASH") == "Minus", "keys as the player's own keyboard prints them, signs as words")
+    check(language.keyLabel("STRG + Z") == "STRG + Y" and language.keyLabel("STRG + M") == "STRG + M" and language.keyLabel("Num -") == "Num -",
+        "and the game's labels with them: " .. language.keyLabel("STRG + Z"))
+    check(language.keyWord("BACKSLASH", "KeyBackslash", "Backslash") == "Raute" and language.keyWord("MINUS", "NumberKeyMinus", "Minus") == "ß"
+        and language.keyWord("EQUALS", "NumberKeyEquals", "Equals") == "Akzent", "a sign a screen reader may pass over is a word")
+    check(language.keyLabel("STRG + Z", true) == "STRG + Y" and language.keyLabel("Z", true) == "Z" and language.keyLabel("Trefferwurf + Z 5", true) == "Trefferwurf + Z 5",
+        "in a card's text only a name of several keys counts as one")
+    check(WorldKeys.label(WorldKeys.chord("Y")) == "Z" and WorldKeys.label(WorldKeys.chord("Z", 2)) == "Strg+Y"
+        and WorldKeys.label(WorldKeys.chord("COMMA", 2)) == "Strg+Komma" and WorldKeys.label(WorldKeys.chord("PAGEDOWN")) == "Bild ab"
+        and WorldKeys.label(WorldKeys.chord("RETURN")) == "Enter" and WorldKeys.label(WorldKeys.chord("DELETE")) == "Entf",
+        "the mod's own keys are named in the player's language: " .. WorldKeys.label(WorldKeys.chord("PAGEDOWN")))
+    language.layout = "qwerty"
+    check(language.keyName("Y") == "Y" and language.keyLabel("STRG + Z") == "STRG + Z", "a layout picked in the settings wins")
+    language.layout = "auto"
+    Ext.Input, WorldKeys = nil, nil
+end
 -- All executable source files are parsed using the same Lua dialect as SE.
 local list = package.config:sub(1, 1) == "\\" and 'cmd /c dir /b "' .. root:gsub("/", "\\") .. '\\lua\\*.lua"'
     or 'cd "' .. root .. '/lua" && ls *.lua'

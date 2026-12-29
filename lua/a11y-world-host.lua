@@ -4807,7 +4807,7 @@ function M.new()
                 if not way then
                     local rise=w.point[2]-w.from[2]
                     reason=math.abs(rise)>=1 and h.format(rise>0 and "InteractionNoWayUp" or "InteractionNoWayDown",
-                        rise>0 and "No way there, %s m higher" or "No way there, %s m lower",string.format("%.1f",math.abs(rise)))
+                        rise>0 and "No way there, %s m higher" or "No way there, %s m lower",_G.Lang and _G.Lang.tenths and _G.Lang.tenths(math.abs(rise)) or string.format("%.1f",math.abs(rise)))
                         or h.translate("InteractionNoWay","No way there")
                 end
             end

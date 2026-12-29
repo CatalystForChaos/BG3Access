@@ -50,7 +50,8 @@ function M.new(host)
     end
     local function number(v)
         if type(v) ~= "number" then return tostring(v) end
-        return v == math.floor(v) and string.format("%d", v) or string.format("%.1f", v)
+        if v == math.floor(v) then return string.format("%d", v) end
+        return _G.Lang and _G.Lang.tenths and _G.Lang.tenths(v) or string.format("%.1f", v)
     end
     local function metres(v) return F("CombatMetres", "%s m", number(v)) end
     -- The hazard a walk ends in or crosses (the world's hazardOnRoute), as the cursor's route says it.

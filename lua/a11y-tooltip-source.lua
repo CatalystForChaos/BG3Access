@@ -241,6 +241,8 @@ function M.new(ui, pages)
             end
             local raw = M.renderedText(ui, object)
             if raw and raw:match("^[%s%p]+$") then return end -- visual list separators
+            -- The action's key ("STRG + Z"), as the player's keyboard prints it.
+            if raw and _G.Lang and _G.Lang.keyLabel then raw = _G.Lang.keyLabel(raw, true) end
             if raw and pages.clean(raw) then
                 local refs = {}
                 refsUnder(object, path, refs, {}, 0)

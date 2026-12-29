@@ -245,6 +245,17 @@ function M.months()
     return result
 end
 function M.decimal() return M.t("DecimalSeparator", ".") end
+--- A number with one decimal place, with the sign the language puts there: "3.5", "3,5". The
+--- formats write a point everywhere; German, Polish and Russian speech reads "3.5" as "3 point 5".
+function M.tenths(value)
+    return (string.format("%.1f", value):gsub("%.", M.decimal()))
+end
+--- A number as the game writes an item's weight ("N2"), without the zeros at its end: "0.02",
+--- "0.25", "3.5", "4". One decimal place made "0.0" of a gem and 0.2 of a quarter (2026-12-28).
+function M.short(value)
+    local said = string.format("%.2f", value):gsub("0+$", ""):gsub("%.$", "")
+    return (said:gsub("%.", M.decimal()))
+end
 function M.dice() return M.t("DiceSeparator", "d") end
 
 --- Things worth walking to, recognised by the name the game gives them.
@@ -482,11 +493,23 @@ function M.keyboardLayout()
     if M.lang == "fr" then return "azerty" elseif M.lang == "de" then return "qwertz" end
     return "qwerty"
 end
+-- What the player's own keyboard prints on the key with this name, or nil. On "auto" no layout has to
+-- be guessed where the extender can tell (Ext.Input.GetKeyLabel, on the Mac so far); a layout picked
+-- in the settings wins.
+local function ownSign(name)
+    local read = M.layout == "auto" and Ext and Ext.Input and Ext.Input.GetKeyLabel
+    local place = read and _G.WorldKeys and _G.WorldKeys.scan[name]
+    if not place then return nil end
+    local ok, sign = pcall(read, place)
+    return ok and type(sign) == "string" and sign ~= "" and sign or nil
+end
 -- Whether a key label the game writes is said as printed. The game names keys by their QWERTY
 -- place (heard in French, 2026-12-16: jump is Ctrl+W on AZERTY); in German that is not yet
--- confirmed, so on "auto" there only the mod's own keys are said as printed.
+-- confirmed on Windows, so on "auto" there only the mod's own keys are said as printed. On the Mac
+-- it is: the jump is "STRG + Z" on a German keyboard too, where the key there has a Y on it, and
+-- Ctrl with the Z is the short rest (its table s_KeyboardKeys, read live 2026-12-25).
 local function gameLabelsPrinted()
-    return not (M.layout == "auto" and M.lang == "de")
+    return ownSign("A") ~= nil or not (M.layout == "auto" and M.lang == "de")
 end
 
 -- One of the mod's key names (a11y-world-keys: "Z", "SEMICOLON") as printed on the keyboard.
@@ -497,6 +520,11 @@ M.SIGN_WORDS = {
     [":"] = { "KeySignColon", "colon" }, ["!"] = { "KeySignExclamation", "exclamation mark" },
     ["^"] = { "KeySignCaret", "caret" }, ["$"] = { "KeySignDollar", "dollar" },
     [")"] = { "KeySignRightParen", "right parenthesis" }, ["*"] = { "KeySignAsterisk", "asterisk" },
+    ["-"] = { "KeySignMinus", "minus" }, ["="] = { "KeySignEquals", "equals" }, ["+"] = { "KeySignPlus", "plus" },
+    ["["] = { "KeySignLeftBracket", "left bracket" }, ["]"] = { "KeySignRightBracket", "right bracket" },
+    ["\\"] = { "KeyBackslash", "Backslash" }, ["'"] = { "KeySignApostrophe", "apostrophe" },
+    ["."] = { "KeySignPeriod", "period" }, ["/"] = { "KeySignSlash", "slash" }, ["#"] = { "KeySignHash", "hash" },
+    ["<"] = { "KeySignLess", "less than" }, ["´"] = { "KeySignAccent", "accent" }, ["`"] = { "KeySignAccent", "accent" },
 }
 local function signWord(sign)
     local word = sign and M.SIGN_WORDS[sign]
@@ -504,6 +532,8 @@ local function signWord(sign)
 end
 
 function M.keyName(name)
+    local own = ownSign(name)
+    if own then return own == name and name or signWord(own) end
     local layout = M.LAYOUTS[M.keyboardLayout()]
     return layout and layout.names[name] and signWord(layout.names[name]) or name
 end
@@ -517,14 +547,27 @@ function M.keyWord(name, key, fallback)
 end
 
 -- A whole key label as the game writes it ("CTRL + Z", "Shift+;"): every single-key part of it.
-function M.keyLabel(label)
+-- combined: only a name of several keys counts as one, for texts where a single letter can be
+-- anything (a line of a card).
+-- A lone "-" or "=" is a keypad key's as well, so it is left as the game wrote it.
+local PLACES = { [";"] = "SEMICOLON", [","] = "COMMA", ["."] = "PERIOD", ["/"] = "SLASH", ["'"] = "APOSTROPHE",
+    ["["] = "LEFTBRACKET", ["]"] = "RIGHTBRACKET", ["\\"] = "BACKSLASH" }
+function M.keyLabel(label, combined)
+    if type(label) ~= "string" or not gameLabelsPrinted() then return label end
+    if combined and not label:match("^%s*%a[%a%s%+\128-\255]*%+%s*[%u;,%./'%[%]\\]%s*$") then return label end
+    local own = ownSign("A") ~= nil
     local layout = M.LAYOUTS[M.keyboardLayout()]
-    if type(label) ~= "string" or not layout or not gameLabelsPrinted() then return label end
+    if not own and not layout then return label end
     -- A keypad key ("Num -") is the same on every layout.
     local previous
     return (label:gsub("[^%s%+]+", function(part)
         local out = part
-        local printed = #part == 1 and layout.printed[part:upper()]
+        local letter = #part == 1 and part:upper()
+        local printed = letter and layout and layout.printed[letter]
+        if own then
+            printed = letter and ownSign(PLACES[letter] or letter:match("%u"))
+            if printed == letter then printed = nil end
+        end
         if printed and not (previous and previous:lower():find("^num")) then out = signWord(printed) end
         previous = part
         return out

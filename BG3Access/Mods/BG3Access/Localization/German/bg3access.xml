@@ -1418,4 +1418,33 @@
   <content contentuid="BG3AccessKeySignDollar" version="1">Dollar</content>
   <content contentuid="BG3AccessKeySignRightParen" version="1">runde Klammer zu</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">Sternchen</content>
+  <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter im Ziffernblock</content>
+  <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
+  <content contentuid="BG3AccessKeyNameBackspace" version="1">Rücktaste</content>
+  <content contentuid="BG3AccessKeyNameTab" version="1">Tab</content>
+  <content contentuid="BG3AccessKeyNameSpace" version="1">Leertaste</content>
+  <content contentuid="BG3AccessKeyNameHome" version="1">Pos1</content>
+  <content contentuid="BG3AccessKeyNameEnd" version="1">Ende</content>
+  <content contentuid="BG3AccessKeyNamePageUp" version="1">Bild auf</content>
+  <content contentuid="BG3AccessKeyNamePageDown" version="1">Bild ab</content>
+  <content contentuid="BG3AccessKeyNameDelete" version="1">Entf</content>
+  <content contentuid="BG3AccessKeyNameUp" version="1">Pfeil hoch</content>
+  <content contentuid="BG3AccessKeyNameDown" version="1">Pfeil runter</content>
+  <content contentuid="BG3AccessKeyNameLeft" version="1">Pfeil links</content>
+  <content contentuid="BG3AccessKeyNameRight" version="1">Pfeil rechts</content>
+  <content contentuid="BG3AccessKeyNameKeypad5" version="1">5 im Ziffernblock</content>
+  <content contentuid="BG3AccessKeySignMinus" version="1">Minus</content>
+  <content contentuid="BG3AccessKeySignEquals" version="1">Gleich</content>
+  <content contentuid="BG3AccessKeySignLeftBracket" version="1">Eckige Klammer auf</content>
+  <content contentuid="BG3AccessKeySignRightBracket" version="1">Eckige Klammer zu</content>
+  <content contentuid="BG3AccessKeySignApostrophe" version="1">Apostroph</content>
+  <content contentuid="BG3AccessKeySignPeriod" version="1">Punkt</content>
+  <content contentuid="BG3AccessKeySignSlash" version="1">Schrägstrich</content>
+  <content contentuid="BG3AccessKeySignPlus" version="1">Plus</content>
+  <content contentuid="BG3AccessKeySignHash" version="1">Raute</content>
+  <content contentuid="BG3AccessKeySignLess" version="1">Kleiner als</content>
+  <content contentuid="BG3AccessKeySignAccent" version="1">Akzent</content>
+  <content contentuid="BG3AccessKeyNameCtrl" version="1">Strg</content>
+  <content contentuid="BG3AccessKeyNameShift" version="1">Umschalt</content>
+  <content contentuid="BG3AccessKeyNameAlt" version="1">Alt</content>
 </contentList>

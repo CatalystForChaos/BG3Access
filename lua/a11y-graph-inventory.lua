@@ -308,7 +308,7 @@ function M.new(host)
         value = tonumber(value)
         if not value then return nil end
         if value == math.floor(value) then return string.format("%d", value) end
-        return string.format("%.1f", value)
+        return _G.Lang and _G.Lang.short and _G.Lang.short(value) or string.format("%.2f", value):gsub("%.?0+$", "")
     end
     local function find(root, test, cap)
         local found

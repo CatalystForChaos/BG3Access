@@ -1361,4 +1361,33 @@
   <content contentuid="BG3AccessKeySignDollar" version="1">달러 기호</content>
   <content contentuid="BG3AccessKeySignRightParen" version="1">닫는 소괄호</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">별표</content>
+  <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">숫자 패드 Enter</content>
+  <content contentuid="BG3AccessKeyNameEscape" version="1">Esc</content>
+  <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>
+  <content contentuid="BG3AccessKeyNameTab" version="1">Tab</content>
+  <content contentuid="BG3AccessKeyNameSpace" version="1">스페이스바</content>
+  <content contentuid="BG3AccessKeyNameHome" version="1">Home</content>
+  <content contentuid="BG3AccessKeyNameEnd" version="1">End</content>
+  <content contentuid="BG3AccessKeyNamePageUp" version="1">Page Up</content>
+  <content contentuid="BG3AccessKeyNamePageDown" version="1">Page Down</content>
+  <content contentuid="BG3AccessKeyNameDelete" version="1">Delete</content>
+  <content contentuid="BG3AccessKeyNameUp" version="1">위쪽 화살표</content>
+  <content contentuid="BG3AccessKeyNameDown" version="1">아래쪽 화살표</content>
+  <content contentuid="BG3AccessKeyNameLeft" version="1">왼쪽 화살표</content>
+  <content contentuid="BG3AccessKeyNameRight" version="1">오른쪽 화살표</content>
+  <content contentuid="BG3AccessKeyNameKeypad5" version="1">숫자 패드 5</content>
+  <content contentuid="BG3AccessKeySignMinus" version="1">빼기</content>
+  <content contentuid="BG3AccessKeySignEquals" version="1">등호</content>
+  <content contentuid="BG3AccessKeySignLeftBracket" version="1">여는 대괄호</content>
+  <content contentuid="BG3AccessKeySignRightBracket" version="1">닫는 대괄호</content>
+  <content contentuid="BG3AccessKeySignApostrophe" version="1">작은따옴표</content>
+  <content contentuid="BG3AccessKeySignPeriod" version="1">마침표</content>
+  <content contentuid="BG3AccessKeySignSlash" version="1">슬래시</content>
+  <content contentuid="BG3AccessKeySignPlus" version="1">더하기</content>
+  <content contentuid="BG3AccessKeySignHash" version="1">우물 정자</content>
+  <content contentuid="BG3AccessKeySignLess" version="1">보다 작음 기호</content>
+  <content contentuid="BG3AccessKeySignAccent" version="1">악센트</content>
+  <content contentuid="BG3AccessKeyNameCtrl" version="1">Ctrl</content>
+  <content contentuid="BG3AccessKeyNameShift" version="1">Shift</content>
+  <content contentuid="BG3AccessKeyNameAlt" version="1">Alt</content>
 </contentList>

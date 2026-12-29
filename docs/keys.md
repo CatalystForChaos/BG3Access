@@ -9,6 +9,11 @@ These are the default keys. World keys can be changed in the mod settings
 (Ctrl+Shift+M, or the BG3Access tab of the game's Options, see [Mod settings](#mod-settings)). The mod never uses Insert,
 CapsLock or the numpad, so your screen reader keys stay yours.
 
+Letters and signs are named here by their place on an American keyboard, and the game takes keys by their place
+too. On a German keyboard Y and Z are swapped: where this list says Ctrl+Z, press Ctrl and the key with the Y on it.
+The mod itself says the letter that is printed on your key (setting "Keyboard layout", see
+[Mod settings](#mod-settings)); on the Mac it asks the system for it.
+
 ## Contents
 
 - [Turning the whole mod off and on](#turning-the-whole-mod-off-and-on)

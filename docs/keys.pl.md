@@ -9,6 +9,11 @@ To są klawisze domyślne. Klawisze świata można zmienić w ustawieniach moda 
 albo karta BG3Access w opcjach gry, zobacz [Ustawienia moda](#ustawienia-moda)). Mod nigdy nie
 używa Insert, CapsLock ani klawiatury numerycznej, więc klawisze czytnika ekranu zostają Twoje.
 
+Litery i znaki są tu nazwane według ich miejsca na klawiaturze amerykańskiej i gra też rozpoznaje klawisze według miejsca.
+Na klawiaturze niemieckiej Y i Z są zamienione: gdzie lista podaje Ctrl+Z, naciśnij Ctrl i klawisz z literą Y.
+Sam mod podaje literę wydrukowaną na Twoim klawiszu (ustawienie układu klawiatury, zobacz [Ustawienia moda](#ustawienia-moda));
+na Macu pyta o nią system.
+
 ## Spis treści
 
 - [Wyłączanie i włączanie całego moda](#wyłączanie-i-włączanie-całego-moda)

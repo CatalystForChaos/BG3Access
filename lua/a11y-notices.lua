@@ -74,11 +74,28 @@ function M.new(host)
     local function saidElsewhere(ui, object)
         return M.SAID_ELSEWHERE[typeOf(ui, object) or ""] == true
     end
+    -- A hint's keys and buttons are pictures in its sentence; each is named where it stands, as in
+    -- the loading tips ("Use , or , to turn the camera" was said, 2026-12-25).
+    local function wordsOf(ui, object)
+        local tutorial = _G.TutorialGraph
+        if tutorial and tutorial.inputGlyphText and host.keyboard then
+            local ok, value, named = pcall(tutorial.inputGlyphText, { read = ui.read, walk = ui.walk, renderedText = ui.renderedText,
+                inputName = function(event)
+                    if host.keyboard() then
+                        local key, lang = ui.text(ui.read(event, "Shortcut")), _G.Lang
+                        return lang and lang.keyLabel and lang.keyLabel(key) or key
+                    end
+                    return ui.buttonName and ui.buttonName(ui.read(event, "IEventID"))
+                end }, object)
+            if ok and value and named > 0 then return clean(value) end
+        end
+        return clean(ui.renderedText(object))
+    end
     local function textsIn(ui, object, out, banners)
         ui.walk(object, function(child)
             if banners and saidElsewhere(ui, child) then return true end
             if ui.class(child):match("TextBlock$") then
-                local value = clean(ui.renderedText(child))
+                local value = wordsOf(ui, child)
                 if value then out[#out + 1] = value end
                 return true
             end
@@ -333,6 +350,7 @@ function M.start()
         end,
         root = function() return Ext.Graph.GetRoot() end,
         available = function() return Ext.Graph.IsAvailable() end,
+        keyboard = function() return Ext.Graph.IsKeyboardMode() end,
     })
     subscription = Ext.Events.Tick:Subscribe(function() instance.tick() end)
     return true
