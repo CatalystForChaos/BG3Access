@@ -83,4 +83,34 @@ for _, entry in ipairs(_G.Knowledge.unsent()) do
 end
 check(removed and nav.questStoreLoad().quests.TUT_Other == nil and nav.questStoreLoad().quests.TUT_Escape,
     "a finished quest is removed by its key, the others stay")
+-- What the store holds has to be open in the loaded save's journal: a step finished meanwhile is no
+-- task any more, and until the store went into the save a save from before the fight at the helm was
+-- told the objective that comes after it (2026-12-25).
+do
+    local journal
+    _G.WorldUI = { host = { questMarkers = function() return {}, journal end } }
+    Ext.Loca = { GetTranslatedString = function(handle) return ({ hhelm = "Reach the helm.", hnerves = "Connect the nerves.", hescape = "Escape." })[handle] or handle end }
+    local function load()
+        loadSave({ quests = { last = "TUT_Escape", quests = { TUT_Escape = { title = "Escape.", tasks = { { handle = "hnerves", text = "Connect the nerves." } } } } } })
+        nav.questHeard = {}
+    end
+    load()
+    check(nav.questRecall() == nil and #nav.questTasks() == 0, "while the journal cannot be read nothing is said from memory")
+    journal = { { title = "hescape", main = true, objectives = { { handle = "hstart", done = true }, { handle = "hhelm" } } } }
+    local r = nav.questRecall()
+    check(r and r.handle == "hhelm" and r.text == "Reach the helm." and r.title == "Escape.", "an earlier save names its own objective: " .. tostring(r and r.text))
+    check(#nav.questTasks() == 0, "and the later one is offered nowhere")
+    journal[1].objectives = { { handle = "hhelm", done = true }, { handle = "hnerves" } }
+    r = nav.questRecall()
+    check(r and r.handle == "hnerves" and #nav.questTasks() == 1, "the save the memory comes from still has it")
+    journal[1].objectives = { { handle = "hhelm" } }
+    _G.QuestData = { q = { TUT_Escape = { "hescape" } }, obj = { NERVES = { "TUT_Escape", "hnerves" } }, steps = { TUT_Escape = { { "Helm", "x", "NERVES" } } } }
+    _G.Pad = { loca = function(h) return Ext.Loca.GetTranslatedString(h) end }
+    load()
+    check(nav.questStep("TUT_Escape", "Helm") == true, "the story moves on in this session")
+    r = nav.questRecall()
+    check(r and r.handle == "hnerves", "what was heard now is newer than the HUD's copy of the journal: " .. tostring(r and r.handle))
+    _G.WorldUI, _G.QuestData, _G.Pad = nil, nil, nil
+end
+
 print("Nav quests: " .. checks .. " quest store checks passed")

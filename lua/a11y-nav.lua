@@ -1459,7 +1459,10 @@ function M.waypointsKnown(ids, fresh)
             -- about further down.
             if wps[j][1] == id then name = M.wpName(wps[j]) break end
         end
-        say(T("NewWaypoint", "New waypoint") .. (name ~= nil and (": " .. name) or ""))
+        -- Nobody asked for it: it waits its turn. The game's banner ("Waypoint discovered") says
+        -- less and is left out right after it (a11y-notices).
+        M.waypointSaidAt = soft(Ext.Utils.MonotonicTime)
+        say(T("NewWaypoint", "New waypoint") .. (name ~= nil and (": " .. name) or ""), false)
     end
 end
 
@@ -1760,7 +1763,8 @@ function M.cameraTick()
     -- camera pan mode) or the left trigger. The d-pad no longer brings the view back on the
     -- current controller layout (heard 2026-12-02: it is the game's jump and sneak). Said the
     -- first time only: hearing it again every half minute is worse than silence.
-    if not M.camHinted then
+    -- On the keyboard neither exists.
+    if not M.camHinted and not (_G.WorldUI and _G.WorldUI.owns and _G.WorldUI.owns()) then
         M.camHinted = true
         line = line .. T("PadCameraBack", ". Left stick click or left trigger brings the view back")
     end
@@ -3600,27 +3604,76 @@ function M.questFold()
 
     store.quests[key] = { title = title, tasks = rows }
     store.last = key
+    M.questHeard[key] = true
     M.questStoreSave(key)
+end
+
+--- What the journal of the loaded save holds, as the HUD has it whether the journal is open or
+--- not (a11y-world-host, readJournal): { title, main, objectives = { handle, done } }, or nil
+--- while there is no HUD to read.
+function M.journalNow()
+    local host = _G.WorldUI and _G.WorldUI.host
+    if host == nil or host.questMarkers == nil then return nil end
+    local ok, _, journal = pcall(host.questMarkers)
+    return ok and type(journal) == "table" and journal or nil
+end
+
+--- Whether a remembered task is one of the loaded save's own.
+---
+--- What was heard or read in this Lua session is the save's own (every load starts a new one);
+--- anything older has to be open in its journal. The store is kept in the save since 2026-12-19, so
+--- it no longer knows of later play; before, a save loaded from before a fight was told the
+--- objective that comes after it (2026-12-25). A step finished meanwhile is still no task, and a
+--- save made before that day has no store at all. nil while the journal cannot be read.
+M.questHeard = {}
+function M.questIsOpen(key, handle)
+    if M.questHeard[key] then return true end
+    local journal = M.journalNow()
+    if journal == nil then return nil end
+    for _, quest in ipairs(journal) do
+        for _, o in ipairs(quest.objectives or {}) do
+            if o.handle == handle then return not o.done end
+        end
+    end
+    return false
 end
 
 --- The one task, for the callers that want one: the last quest the journal showed.
 function M.questRecall()
     local store = M.questStoreLoad()
-    local q = store.last and store.quests[store.last]
-    if q == nil then
-        -- No "last" - any quest will do, and there is normally only one.
-        for key, entry in pairs(store.quests) do
-            q = entry
-            store.last = key
-            break
+    local function task(key)
+        local q = key ~= nil and store.quests[key] or nil
+        local first = q and q.tasks and q.tasks[1]
+        if first == nil or M.questIsOpen(key, first.handle) ~= true then return nil end
+        -- The title as the entry recorded it. The key may be a quest id, which is not a thing to
+        -- say out loud; entries written before this file kept titles have no title field and the
+        -- key is still the best name there is.
+        return { handle = first.handle, text = first.text, title = q.title or key }
+    end
+    local found = task(store.last)
+    if found ~= nil then return found end
+    -- No "last" - any quest will do, and there is normally only one.
+    for key in pairs(store.quests) do
+        found = task(key)
+        if found ~= nil then store.last = key return found end
+    end
+    -- Nothing remembered fits this save: its own journal then, the main quest first.
+    local function words(handle)
+        local text = soft(function() return Ext.Loca.GetTranslatedString(handle) end)
+        return type(text) == "string" and text ~= "" and text ~= handle and text or nil
+    end
+    local journal = M.journalNow() or {}
+    for pass = 1, 2 do
+        for _, quest in ipairs(journal) do
+            if pass == 2 or quest.main then
+                for _, o in ipairs(quest.objectives or {}) do
+                    local text = not o.done and words(o.handle)
+                    if text then return { handle = o.handle, text = text, title = words(quest.title) } end
+                end
+            end
         end
     end
-    if q == nil or q.tasks == nil or q.tasks[1] == nil then return nil end
-    -- The title as the entry recorded it. The key may be a quest id, which is not a thing to
-    -- say out loud; entries written before this file kept titles have no title field and the
-    -- key is still the best name there is.
-    return { handle = q.tasks[1].handle, text = q.tasks[1].text,
-             title = q.title or store.last }
+    return nil
 end
 
 --- A quest moved to a new step, told by the server as it happened.
@@ -3669,6 +3722,7 @@ function M.questStep(quest, step)
     if taken then store.quests[title] = nil end
     store.quests[quest] = { title = title, tasks = { { handle = handle, text = L(handle) } } }
     store.last = quest
+    M.questHeard[quest] = true
     M.questStoreSave(quest, taken)
     _P("[nav] quest " .. tostring(quest) .. " -> " .. tostring(step) .. " -> " .. oid)
     return true
@@ -3689,7 +3743,7 @@ function M.questTasks()
     for key, entry in pairs(store.quests or {}) do
         local title = entry.title or key
         for _, t in ipairs(entry.tasks or {}) do
-            add({ handle = t.handle, text = t.text, title = title })
+            if M.questIsOpen(key, t.handle) == true then add({ handle = t.handle, text = t.text, title = title }) end
         end
     end
     return out
