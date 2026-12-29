@@ -1434,6 +1434,19 @@
   <content contentuid="BG3AccessKeyNameCtrl" version="1">Ctrl</content>
   <content contentuid="BG3AccessKeyNameShift" version="1">Shift</content>
   <content contentuid="BG3AccessKeyNameAlt" version="1">Alt</content>
+  <content contentuid="BG3AccessOneenemies" version="1">враг</content>
+  <content contentuid="BG3AccessOneallies" version="1">свой</content>
+  <content contentuid="BG3AccessOneneutrals" version="1">нейтральный персонаж</content>
+  <content contentuid="BG3AccessOnecorpses" version="1">труп</content>
+  <content contentuid="BG3AccessOnecontainers" version="1">контейнер</content>
+  <content contentuid="BG3AccessOnedoors" version="1">дверь</content>
+  <content contentuid="BG3AccessOneexits" version="1">переход</content>
+  <content contentuid="BG3AccessOneobjects" version="1">объект взаимодействия</content>
+  <content contentuid="BG3AccessOneitems" version="1">предмет</content>
+  <content contentuid="BG3AccessOnehazards" version="1">опасность</content>
+  <content contentuid="BG3AccessOnetraps" version="1">ловушка</content>
+  <content contentuid="BG3AccessOnemarkers" version="1">метка</content>
+  <content contentuid="BG3AccessOnemarks" version="1">метка</content>
   <content contentuid="BG3AccessKeySignComma" version="1">запятая</content>
   <content contentuid="BG3AccessKeySignSemicolon" version="1">точка с запятой</content>
   <content contentuid="BG3AccessKeySignColon" version="1">двоеточие</content>

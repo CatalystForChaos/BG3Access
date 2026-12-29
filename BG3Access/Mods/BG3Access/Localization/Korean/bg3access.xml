@@ -1377,6 +1377,19 @@
   <content contentuid="BG3AccessKeyNameCtrl" version="1">Ctrl</content>
   <content contentuid="BG3AccessKeyNameShift" version="1">Shift</content>
   <content contentuid="BG3AccessKeyNameAlt" version="1">Alt</content>
+  <content contentuid="BG3AccessOneenemies" version="1">적</content>
+  <content contentuid="BG3AccessOneallies" version="1">아군</content>
+  <content contentuid="BG3AccessOneneutrals" version="1">중립</content>
+  <content contentuid="BG3AccessOnecorpses" version="1">시체</content>
+  <content contentuid="BG3AccessOnecontainers" version="1">보관함</content>
+  <content contentuid="BG3AccessOnedoors" version="1">문</content>
+  <content contentuid="BG3AccessOneexits" version="1">출구</content>
+  <content contentuid="BG3AccessOneobjects" version="1">물체</content>
+  <content contentuid="BG3AccessOneitems" version="1">아이템</content>
+  <content contentuid="BG3AccessOnehazards" version="1">위험 요소</content>
+  <content contentuid="BG3AccessOnetraps" version="1">함정</content>
+  <content contentuid="BG3AccessOnemarkers" version="1">마커</content>
+  <content contentuid="BG3AccessOnemarks" version="1">내 표식</content>
   <content contentuid="BG3AccessKeySignComma" version="1">쉼표</content>
   <content contentuid="BG3AccessKeySignSemicolon" version="1">세미콜론</content>
   <content contentuid="BG3AccessKeySignColon" version="1">콜론</content>

@@ -51,6 +51,21 @@ function M.clutter(entity)
         end
     end
 end
+-- Whether the game opens this item as a container: one of its use actions is OpenClose. That is the
+-- game's own rule (ecl::Item::IsContainer), and the only things its world tooltips mark "*" (not
+-- explored) or "Empty" are these (WorldTooltipsSystem::UpdateItemVMWorldTooltip; both read in the Mac
+-- program, 2026-12-28). An inventory alone is no container: the pods of the Nautiloid's first room hold
+-- a ring or a letter in the level file, but using one only makes the character say a line
+-- (StoryUse), so they stayed "container, not searched" however often the player used them.
+-- nil when the actions cannot be read.
+function M.openable(entity)
+    local actions=soft(function() return entity.UseAction.UseActions end)
+    if actions==nil then return nil end
+    for _,action in ipairs(actions) do
+        if tostring(soft(function() return action.Type end))=="OpenClose" then return true end
+    end
+    return false
+end
 local hazardous={Fire=true,Hellfire=true,HolyFire=true,TrialFire=true,Lava=true,Acid=true,CausticBrine=true,
     Poison=true,WyvernPoison=true,PurpleWormPoison=true,SerpentVenom=true,WaterElectrified=true,BloodElectrified=true,
     WaterFrozen=true,BloodFrozen=true,Grease=true,Web=true,ShadowCursedVines=true,SpikeGrowth=true,
@@ -2177,6 +2192,23 @@ function M.new()
         out.concentration=s and statName(s) or nil
         return out
     end
+    local ONE={enemies="enemy",allies="ally",neutrals="neutral",corpses="corpse",containers="container",doors="door",
+        exits="exit",objects="object",items="item",hazards="hazard",traps="trap",markers="marker",marks="mark"}
+    function h.kindName(kind) return ONE[kind] and h.translate("One"..kind,ONE[kind]) or h.translate("World"..kind,kind) end
+    local function holds(components) return (components["eoc::inventory::OwnerComponent"] or components.InventoryOwner)~=nil end
+    -- M.openable, kept with the entity's other facts. A thing whose use actions cannot be read is taken
+    -- for what its inventory says.
+    local function opens(entity,kept)
+        if kept.openable==nil then
+            local openable=false
+            if kept.components.UseAction then
+                openable=M.openable(entity)
+                if openable==nil then openable=holds(kept.components) end
+            end
+            kept.openable=openable
+        end
+        return kept.openable
+    end
     local function record(entity,id,kind)
         local position=_G.Nav.positionOf(entity)
         if not position then return nil end
@@ -2198,11 +2230,13 @@ function M.new()
             local breakable=isItem and components.Health and components.CanBeTargeted
                 and not components["eoc::item_template::CanMoveComponent"]
                 and (soft(function() return entity.Health.Hp end) or 0)>0
+            -- An inventory alone offers nothing either: the ribcages of the dungeons hold loot nobody can
+            -- take, and were listed as containers never searched. What can be broken (spider cocoons,
+            -- the mithral veins) stays, as a breakable object.
             if isItem and (components.InteractionDisabled or components["eoc::item_template::DestroyedComponent"]
                 or not (breakable or components.UseAction or components["eoc::item_template::CanMoveComponent"] or components.Ladder
                     or components.IsDoor or components.Door or components["eoc::item::PortalComponent"] or components.ItemPortal
-                    or components.LevelTransition or components.Trap or components.CanInteract
-                    or components["eoc::inventory::OwnerComponent"] or components.InventoryOwner)) then
+                    or components.LevelTransition or components.Trap or components.CanInteract)) then
                 return nil
             end
             if components.IsDoor or components.Door then kind="doors"
@@ -2214,13 +2248,15 @@ function M.new()
             -- beach, looted and empty, came back "container, not searched" once out of sight).
             elseif components["ecl::Character"] or components.ClientCharacter then
                 kind=component(entity,"Death") and "corpses" or "neutrals"
-            elseif components["eoc::inventory::OwnerComponent"] or components.InventoryOwner then kind="containers"
+            elseif opens(entity,kept) then kind="containers"
             elseif components.CanInteract or components.UseAction or breakable then kind="objects"
             elseif components["ecl::Item"] or components.ClientItem then kind="items"
             else return nil end
         end
+        -- One nameless thing is said in the singular ("object", not "Interactables" or "Objects").
         local mark=h.traders and h.traders[id]
-        local name=kept.name or (type(mark)=="string" and mark) or h.translate("World" .. kind, kind)
+        mark=type(mark)=="string" and mark or nil
+        local name=kept.name or mark or h.kindName(kind)
         -- Furniture and tableware have their own subcategories (a11y-world, hideFurnishings).
         if (kind=="objects" or kind=="items") and kept.clutter==nil then kept.clutter=M.clutter(entity) or false end
         local clutter=(kind=="objects" or kind=="items") and kept.clutter or nil
@@ -2259,7 +2295,7 @@ function M.new()
             if components.HasOpened or components["eoc::item::HasOpenedComponent"] then
                 local items=_G.Nav.contentsOf and soft(function() return _G.Nav.contentsOf(entity) end)
                 if type(items)=="table" and #items==0 then contents="empty" end
-            else
+            elseif holds(components) then
                 contents="unsearched"
             end
         end

@@ -204,7 +204,7 @@ check((quest.spoken[#quest.spoken] or ""):find("no route",1,true),"an unreachabl
 local cats=fixture()
 local function said() return cats.spoken[#cats.spoken] or "" end
 cats.key("PAGEDOWN",2)
-check(said():find("^Characters, Upper, enemies"),"next category names itself with its first object: "..said())
+check(said():find("^Characters, Upper, enemy"),"next category names itself with its first object: "..said())
 cats.key("PAGEDOWN",2)
 check(said():find("^Exits, Door"),"a door is under Exits, not Interactables: "..said())
 cats.key("PAGEDOWN",2)
@@ -243,7 +243,7 @@ do
     -- Shown, a body with nothing on it says so, so the player knows not to walk there.
     loot.items[#loot.items+1]={id="bareBody",name="Mind flayer",kind="corpses",contents="none",position={0.5,0,0},visible=true}
     loot.tick(1); loot.key("PAGEDOWN")
-    check((loot.spoken[#loot.spoken] or ""):find("Mind flayer, corpses, nothing to search",1,true),
+    check((loot.spoken[#loot.spoken] or ""):find("Mind flayer, corpse, nothing to search",1,true),
         "a body with no inventory is announced as nothing to search")
 end
 -- Hidden from the lists is not hidden from the world: the pad's target or the cursor resting on
@@ -257,7 +257,7 @@ do
     check(loot.nav.describeEntity("emptyBody")==true and #loot.spoken==before+1,
         "the pad's target on a hidden empty body is described, not left to its bare name")
     local said=loot.spoken[#loot.spoken] or ""
-    check(said:find("Imp, corpses, empty",1,true) and not said:find(" of ",1,true),
+    check(said:find("Imp, corpse, empty",1,true) and not said:find(" of ",1,true),
         "it is said empty, with no place in a list it is not in: "..said)
     check(loot.nav.selected~="emptyBody","it does not become the lists' selection")
     loot.key("PAGEDOWN")
@@ -290,7 +290,7 @@ do
     check(not view(1,1).emptyBody and not view(5,2).emptyChest,"they stay out of Everything and containers")
     loot.nav.category,loot.nav.subcategory=5,5; loot.tick(1); loot.key("PAGEDOWN",1)
     local said=loot.spoken[#loot.spoken] or ""
-    check(said:find("^searched, Chest, containers, empty") and said:find("1 of 3",1,true),
+    check(said:find("^searched, Chest, container, empty") and said:find("1 of 3",1,true),
         "the subcategory names itself, then the nearest with its place: "..said)
     check(loot.nav.selected=="emptyChest","a searched one can be the selection, so I walks to it")
     loot.nav.config.hideLooted=false
@@ -339,10 +339,10 @@ do
     story.items[#story.items+1]={id="idol",name="Idol",kind="items",story=true,position={0.6,0,0},visible=true}
     story.tick(1); story.key("PAGEDOWN")
     local said=story.spoken[#story.spoken] or ""
-    check(said:find("Dead Thrall, corpses, not searched",1,true) and not said:find("story item",1,true),
+    check(said:find("Dead Thrall, corpse, not searched",1,true) and not said:find("story item",1,true),
         "a body holding a story item does not tell what is inside: "..said)
     story.key("PAGEDOWN")
-    check((story.spoken[#story.spoken] or ""):find("Idol, items, story item",1,true),
+    check((story.spoken[#story.spoken] or ""):find("Idol, item, story item",1,true),
         "a story item in sight is marked: "..tostring(story.spoken[#story.spoken]))
     story.nav.config.questHelp="off"; story.key("PAGEUP"); story.key("PAGEDOWN")
     check(not (story.spoken[#story.spoken] or ""):find("story item",1,true),"the quest helper off turns story-item hints off")
@@ -357,12 +357,12 @@ do
         effects={"Force Curtain"},facing="east",position={0.6,0,0},visible=true}
     shown.tick(1); shown.key("PAGEDOWN")
     local said=shown.spoken[#shown.spoken] or ""
-    check(said:find("Gate, doors, locked",1,true) and not said:find("closed",1,true),"a locked door says locked alone: "..said)
+    check(said:find("Gate, door, locked",1,true) and not said:find("closed",1,true),"a locked door says locked alone: "..said)
     shown.key("PAGEDOWN"); said=shown.spoken[#shown.spoken] or ""
-    check(said:find("Lever, objects, on, upper end, platform below, Force Curtain, glowing, facing east",1,true) and not said:find("lit",1,true),
+    check(said:find("Lever, object, on, upper end, platform below, Force Curtain, glowing, facing east",1,true) and not said:find("lit",1,true),
         "a lever says its position, effects and facing, and no flame with the setting off: "..said)
     shown.nav.config.sayLit=true; shown.key("PAGEUP"); shown.key("PAGEDOWN"); said=shown.spoken[#shown.spoken] or ""
-    check(said:find("Lever, objects, on, upper end, platform below, lit, Force Curtain",1,true),"with the setting on a flame is said: "..said)
+    check(said:find("Lever, object, on, upper end, platform below, lit, Force Curtain",1,true),"with the setting on a flame is said: "..said)
 end
 -- A thing that belongs to someone outside the party says so after its name, as the game turns
 -- its name red; one that does not says nothing.
@@ -373,9 +373,9 @@ do
     shown.items[#shown.items+1]={id="crate",name="Crate",kind="containers",position={0.6,0,0},visible=true}
     shown.tick(1); shown.key("PAGEDOWN")
     local said=shown.spoken[#shown.spoken] or ""
-    check(said:find("Old backpack, containers, steal",1,true),"a thing someone else owns says steal: "..said)
+    check(said:find("Old backpack, container, steal",1,true),"a thing someone else owns says steal: "..said)
     shown.key("PAGEDOWN"); said=shown.spoken[#shown.spoken] or ""
-    check(said:find("Travel chest, containers, forbidden",1,true) and not said:find("steal",1,true),
+    check(said:find("Travel chest, container, forbidden",1,true) and not said:find("steal",1,true),
         "a thing only forbidden to open says forbidden: "..said)
     shown.key("PAGEDOWN"); said=shown.spoken[#shown.spoken] or ""
     check(said:find("Crate",1,true) and not said:find("steal",1,true) and not said:find("forbidden",1,true),"a thing nobody owns does not: "..said)
@@ -441,7 +441,7 @@ do
     seen.items[#seen.items+1]={id="crate",entity="crate",name="Crate",kind="containers",remembered=true,marker=true,
         near=3,position={0.5,0,0},visible=true}
     seen.tick(1); seen.key("PAGEDOWN")
-    check((seen.spoken[#seen.spoken] or ""):find("Crate, containers, seen earlier",1,true),
+    check((seen.spoken[#seen.spoken] or ""):find("Crate, container, seen earlier",1,true),
         "a remembered object is announced as seen earlier: "..tostring(seen.spoken[#seen.spoken]))
     local m=fixture()
     m.key("B",3)
@@ -506,8 +506,8 @@ do
     -- Period's line, with the kind: the game's d-pad cycle mixes kinds, period's list does not.
     -- Without period's place in the list: the game picked it, nobody stepped through a category.
     local kb=fixture(); kb.key("PERIOD"); local periodLine=kb.spoken[#kb.spoken]
-    local keyboardLine=periodLine:gsub("^Upper, ","Upper, enemies, "):gsub(", %d+ of %d+$","")
-    check(keyboardLine~=periodLine:gsub("^Upper, ","Upper, enemies, "),"period's line counts its place: "..periodLine)
+    local keyboardLine=periodLine:gsub("^Upper, ","Upper, enemy, "):gsub(", %d+ of %d+$","")
+    check(keyboardLine~=periodLine:gsub("^Upper, ","Upper, enemy, "),"period's line counts its place: "..periodLine)
     local p=fixture(); local before=#p.spoken
     check(p.nav.describeEntity("upper")==true and p.spoken[#p.spoken]==keyboardLine and #p.spoken==before+1,
         "the pad's target is said as period says it, with its kind and no place: "..tostring(p.spoken[#p.spoken]).." / "..tostring(keyboardLine))
@@ -524,7 +524,7 @@ do
     local farBefore=#far.spoken
     check(far.nav.describeEntity("far")==true and #far.spoken==farBefore+1,"a target outside the scanner is said once")
     local farLine=far.spoken[#far.spoken] or ""
-    check(farLine:find("^Barton, enemies, ")~=nil and farLine:find("20.0 metres",1,true)~=nil and farLine:find("13 of 18",1,true)~=nil
+    check(farLine:find("^Barton, enemy, ")~=nil and farLine:find("20.0 metres",1,true)~=nil and farLine:find("13 of 18",1,true)~=nil
         and farLine:find("health 13 of 18$")~=nil,"with kind, place and health, and no place in a list: "..farLine)
     check(#reviewed==1 and reviewed[1]=="far","and handed to the fight once, for its preview")
     -- The game's target is the spot's, in the scanner or not: bare A goes back to the game
@@ -660,13 +660,13 @@ check(party.spoken[#party.spoken]:find("^Characters, ")~=nil,"the scanner is on 
 local heard={}; for _=1,3 do party.key("PAGEDOWN"); heard[#heard+1]=party.spoken[#party.spoken] end
 local all=table.concat(heard," / ")
 check(all:find("Gale, ",1,true)~=nil and all:find("allies",1,true)==nil,"a party member is said without allies: "..all)
-check(all:find("Upper, enemies",1,true)~=nil,"others keep their kind in Characters, all: "..all)
+check(all:find("Upper, enemy",1,true)~=nil,"others keep their kind in Characters, all: "..all)
 check(allyPings(3)>0,"on Characters the sonar plays the party")
 check(enterCues("A")>0,"on Characters the cursor sounds over a companion again")
 party.items[#party.items]=nil; party.tick(0.5)
 check(allyPings(3)==0,"the player's own character never pings")
 party.key("PAGEDOWN",1)
-check(party.spoken[#party.spoken]:find("Upper",1,true)~=nil and party.spoken[#party.spoken]:find("Upper, enemies",1,true)==nil,
+check(party.spoken[#party.spoken]:find("Upper",1,true)~=nil and party.spoken[#party.spoken]:find("Upper, enemy",1,true)==nil,
     "the enemies subcategory does not repeat enemies: "..tostring(party.spoken[#party.spoken]))
 -- The change-only radar is the fourth wall-tone mode (a11y-world-radar, tests/world-radar.lua).
 -- A running minigame's sounds play by themselves, from the cursor like everything else, the
