@@ -10,6 +10,8 @@ hook() { cxx -O2 "$T/hook-test.cpp" "$P/macos/Hook.cpp" -o hook-test && ./hook-t
 platform() { cxx -fms-extensions -I "$P/macos/compat" -I "$P" "$T/platform-test.cpp" "$P/macos/Platform.cpp" -o platform-test && ./platform-test; }
 symbols() { cxx -O2 "$T/symbols-test.cpp" "$P/macos/Symbols.cpp" -o symbols-test && ./symbols-test; }
 modifiers() { cxx -I "$P" "$T/modifiers-test.cpp" -o modifiers-test && ./modifiers-test; }
+keylabels() { cxx -fobjc-arc -fms-extensions -I "$P" -I "$P/BG3Extender" -I "$E/SDL/include" "$T/keylabels-test.mm" "$P/macos/KeyLabels.mm" \
+  -framework AppKit -framework Carbon -o keylabels-test && ./keylabels-test; }
 folder() { cxx -I "$P" "$T/folder-test.cpp" "$P/macos/ExtenderFolder.cpp" -o folder-test && ./folder-test; }
 crash() { cxx -O1 -I stub -I "$P" "$T/crash-test.cpp" "$P/macos/CrashReporting.cpp" -o crash-test && ./crash-test; }
 speech() { cxx -dynamiclib "$T/fake-prism.cpp" -o libprism.dylib && cxx -fms-extensions -DBG3SE_MACOS -I "$P/macos" -I "$P" -I "$P/BG3Extender" \
@@ -21,4 +23,4 @@ files() { cxx "$R/tests/macos/files-test.cpp" -lcompression -o files-test && ./f
 installer() { python3 "$R/tests/macos/installer-test.py"; }
 moved-members() { "$R/probes/macos/moved-members.sh"; }
 one() { if ( cd "$O" && "$1" ) > "$O/$1.txt" 2>&1; then echo "ok $1: $(tail -1 "$O/$1.txt" | cut -c1-150)"; else echo "FAIL $1: $(tail -2 "$O/$1.txt" | tr '\n' ' ' | cut -c1-300)"; fi; }
-for name in ${*:-hook platform symbols modifiers folder crash speech lua-locale files installer moved-members}; do one "$name" & done; wait
+for name in ${*:-hook platform symbols modifiers keylabels folder crash speech lua-locale files installer moved-members}; do one "$name" & done; wait

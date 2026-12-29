@@ -195,6 +195,11 @@ Seen live: `Ext.Graph.MouseOver` gives the new place and "interface" over the ba
 
 `Ext.Input.GetKeyLabel(scancode)` gives what the player's keyboard prints on a key; only here so far (German layout live: 28 is Z,
 29 is Y, 51 is Ö). The Lua layer does not ask it yet: `Lang.keyName` still goes by the game's language or the layout picked.
+`Ext.Navigation.GetKeySign` of glos-access/bg3se#20 asks the same on Windows, through a function that lies in `SDL.cpp`, which is empty on the
+Mac. `KeyLabels.mm` has the Mac's own (`keyboard::SignOn`), compiled as soon as the header `KeySign.h` is there. Without it the game would
+crash as the first key is named: the linker lets a missing name pass (`-undefined dynamic_lookup`), the library loads, and the first call ends
+in nowhere (tried with a small library, 2026-12-29). `macos/tests/keylabels-test.mm` checks both against the system's German, French, American
+and Russian layouts; with #20's header 22 of 22, not tried in the game.
 
 ### Forms of hooked functions
 
@@ -235,7 +240,7 @@ and the target as the thing hit; the 17 on the deck above are interrupted at the
 - Whose an item is (`IllegalInteraction`): `ecl::Item::AllInteractionsLegal` and `PublicDomainInteractionsLegal`; the client item has its
   entity at +0x10 and its template at +0x40 as on Windows, the template's two flags lie at 0x546 and 0x548. Live: 84 of 86 answered, the
   other two are no items. An owned thing has not been met yet.
-- Letters typed in a list: `TypedLetter` in `Input.mm`, from the same table as the key labels; a dead key is no letter. Live.
+- Letters typed in a list: `TypedLetter` in `KeyLabels.mm`, from the same table as the key labels; a dead key is no letter. Live.
 - Reads that may fail (the fog of the map) go through the kernel (`TryCopyMemory`), where Windows catches an exception. Live.
 - `make_property_map.py` keeps a member's `__APPLE__` condition now. Until then the three conditions were put into the generated file by
   hand, and the first run of the generator lost them.
@@ -390,7 +395,7 @@ The commands for the probes are at the top of each file in `probes/macos/`. For 
 - After the folder of the project has moved: remove `CMakeCache.txt` and `CMakeFiles` in `build/macos/se-build` and build again.
 - After new members in `GameDefinitions` build with `build-native.sh`, or run `macos/pull-externals.sh` in the extender: both make the
   generated sources anew.
-- `checks.sh`: builds and runs all checks that need no game side by side (hook, platform, symbols, modifiers, folder, crash, speech, Lua
+- `checks.sh`: builds and runs all checks that need no game side by side (hook, platform, symbols, modifiers, key labels, folder, crash, speech, Lua
   locale, installer and its text rules, moved classes), a few seconds; `checks.sh speech` runs one. All passed on 2026-12-29. `installer`
   needs the app and the installed game.
 - `virtual-calls.sh` and `moved-members.sh`: run both after changes to the extender's class definitions. `virtual-calls.sh` lists classes
