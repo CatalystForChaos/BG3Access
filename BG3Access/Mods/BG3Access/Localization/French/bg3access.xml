@@ -1410,6 +1410,7 @@
   <content contentuid="BG3AccessLiftLowerEnd" version="1">extrémité basse</content>
   <content contentuid="BG3AccessLiftUpperEnd" version="1">extrémité haute</content>
   <content contentuid="BG3AccessLiftOnPlatform" version="1">sur la plateforme</content>
+  <content contentuid="BG3AccessRandomLookNone" version="1">aucune créée pour l'instant</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Entrée du pavé numérique</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Échap</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Retour arrière</content>

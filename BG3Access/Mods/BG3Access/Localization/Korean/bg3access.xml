@@ -1353,6 +1353,7 @@
   <content contentuid="BG3AccessMapCampChest" version="1">야영지 궤짝</content>
   <content contentuid="BG3AccessMapSpecialItem" version="1">특별한 아이템</content>
   <content contentuid="BG3AccessMapPing" version="1">핑</content>
+  <content contentuid="BG3AccessRandomLookNone" version="1">아직 만들지 않음</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">숫자 패드 Enter</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Esc</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>
