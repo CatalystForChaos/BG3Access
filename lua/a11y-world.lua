@@ -165,8 +165,10 @@ function M.new(host,keys,audio,combat,field,minigames)
     -- keyboard (a11y-lang keyboard layouts) and, for the mod's own keys, as bound now.
     -- One of the game's letter keys, which it takes by its QWERTY place as the mod does.
     local function gameKey(letter) return _G.Lang and _G.Lang.keyName and _G.Lang.keyName(letter) or letter end
+    -- One decimal place with the language's own sign (a11y-lang).
+    local function tenths(value) return _G.Lang and _G.Lang.tenths and _G.Lang.tenths(value) or string.format("%.1f",value) end
     local function length(value)
-        return string.format("%.1f %s",n.config.units=="feet" and value/0.3048 or value,E(n.config.units))
+        return tenths(n.config.units=="feet" and value/0.3048 or value).." "..E(n.config.units)
     end
     -- What is left of the movement once the way is walked; what there is now only where the way is
     -- longer: "Remaining movement 9" after a way of 5 was heard as what stays (2026-12-23).
@@ -2056,7 +2058,7 @@ function M.new(host,keys,audio,combat,field,minigames)
         elseif row.key then
             local v=n.config[row.key]
             return type(v)=="boolean" and (v and T("On", "on") or T("Off", "off"))
-                or type(v)=="number" and string.format("%.2f",v) or E(v)
+                or type(v)=="number" and (math.abs(v-math.floor(v+0.5))<0.05 and string.format("%.0f",v) or tenths(v)) or E(v)
         end
         return ""
     end
@@ -3010,6 +3012,8 @@ function M.new(host,keys,audio,combat,field,minigames)
             if n.map then leaveMap("context lost") end
             if n.actor then
                 release(); n.audio.stop()
+                -- A walk is not ordered again after a screen or a dialogue on the way (goOn).
+                if n.walkWatch then n.walkWatch.again=nil end
                 n.blockedCursor={cursor=copy(n.cursor),gridOrigin=n.gridOrigin and copy(n.gridOrigin),roomId=n.roomId,
                     scene=n.actor.context,fromMap=wasMap}
             end

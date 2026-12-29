@@ -1353,6 +1353,29 @@
   <content contentuid="BG3AccessMapCampChest" version="1">야영지 궤짝</content>
   <content contentuid="BG3AccessMapSpecialItem" version="1">특별한 아이템</content>
   <content contentuid="BG3AccessMapPing" version="1">핑</content>
+  <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">숫자 패드 Enter</content>
+  <content contentuid="BG3AccessKeyNameEscape" version="1">Esc</content>
+  <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>
+  <content contentuid="BG3AccessKeyNameTab" version="1">Tab</content>
+  <content contentuid="BG3AccessKeyNameSpace" version="1">스페이스바</content>
+  <content contentuid="BG3AccessKeyNameHome" version="1">Home</content>
+  <content contentuid="BG3AccessKeyNameEnd" version="1">End</content>
+  <content contentuid="BG3AccessKeyNamePageUp" version="1">Page Up</content>
+  <content contentuid="BG3AccessKeyNamePageDown" version="1">Page Down</content>
+  <content contentuid="BG3AccessKeyNameDelete" version="1">Delete</content>
+  <content contentuid="BG3AccessKeyNameUp" version="1">위쪽 화살표</content>
+  <content contentuid="BG3AccessKeyNameDown" version="1">아래쪽 화살표</content>
+  <content contentuid="BG3AccessKeyNameLeft" version="1">왼쪽 화살표</content>
+  <content contentuid="BG3AccessKeyNameRight" version="1">오른쪽 화살표</content>
+  <content contentuid="BG3AccessKeyNameKeypad5" version="1">숫자 패드 5</content>
+  <content contentuid="BG3AccessKeySignLeftBracket" version="1">여는 대괄호</content>
+  <content contentuid="BG3AccessKeySignRightBracket" version="1">닫는 대괄호</content>
+  <content contentuid="BG3AccessKeySignApostrophe" version="1">작은따옴표</content>
+  <content contentuid="BG3AccessKeySignPeriod" version="1">마침표</content>
+  <content contentuid="BG3AccessKeySignSlash" version="1">슬래시</content>
+  <content contentuid="BG3AccessKeyNameCtrl" version="1">Ctrl</content>
+  <content contentuid="BG3AccessKeyNameShift" version="1">Shift</content>
+  <content contentuid="BG3AccessKeyNameAlt" version="1">Alt</content>
   <content contentuid="BG3AccessKeySignComma" version="1">쉼표</content>
   <content contentuid="BG3AccessKeySignSemicolon" version="1">세미콜론</content>
   <content contentuid="BG3AccessKeySignColon" version="1">콜론</content>

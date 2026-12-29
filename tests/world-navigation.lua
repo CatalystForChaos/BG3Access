@@ -706,7 +706,7 @@ do
     c.nav.minigames={tick=function() end,stop=function() end,sounds=function() end,
         explain=function(actor,key) asked=key("reviewToCursor").."; "..key("stepForward","stepLeft").."; "..key("minigameHelp") end}
     c.key("F2",2)
-    check(asked=="HOME; Shift+W, Shift+A; Ctrl+F2","Ctrl+F2 explains, with the keys as bound: "..tostring(asked))
+    check(asked=="Home; Shift+W, Shift+A; Ctrl+F2","Ctrl+F2 explains, with the keys as bound: "..tostring(asked))
     c.key("F1",2)
     check(not c.spoken[#c.spoken]:find("Explain the minigame",1,true),"the key list leaves it out without a game")
     c.nav.minigames.current={}; c.key("F1",2)
@@ -2083,8 +2083,8 @@ do
         h.actor(plainHud); h.tick()
         h.key("F1",2)
         local said=h.spoken[#h.spoken] or ""
-        check(said:find("^W, A, S, D, move the cursor%. Walk to and use the target, RETURN, I%. Walk to the target, DELETE")
-            and said:find("Game menu for the target, BACKSPACE") and not said:find("Turn order"),"Ctrl+F1 names the world's keys: "..said)
+        check(said:find("^W, A, S, D, move the cursor%. Walk to and use the target, Enter, I%. Walk to the target, Delete")
+            and said:find("Game menu for the target, Backspace") and not said:find("Turn order"),"Ctrl+F1 names the world's keys: "..said)
         local planned=0; h.host.path=function() planned=planned+1; return {reached=true,cost=2,straight=true} end
         h.button("TRIGGERS")
         said=h.spoken[#h.spoken] or ""
@@ -2107,7 +2107,7 @@ do
         check(said:find("^Left stick, the game's cursor") and said:find("Turn order, View button %+ X"),"in a fight the pad list adds the fight's: "..said)
         h.key("F1",2)
         said=h.spoken[#h.spoken] or ""
-        check(said:find("Open the action bar, TAB") and said:find("Who can reach the spot, Shift%+SEMICOLON"),"in a fight Ctrl+F1 adds the fight's keys: "..said)
+        check(said:find("Open the action bar, Tab") and said:find("Who can reach the spot, Shift%+semicolon"),"in a fight Ctrl+F1 adds the fight's keys: "..said)
         check(planned==0,"asking for the keys plans no move")
     end
     -- Chords only.
@@ -2641,7 +2641,7 @@ do
     for _=1,250 do m.hold("D") end
     m.unhold()
     m.key("RETURN")
-    check((m.spoken[#m.spoken] or ""):find("beyond the camera's reach. Press DELETE to walk there",1,true) and closes==0,
+    check((m.spoken[#m.spoken] or ""):find("beyond the camera's reach. Press Delete to walk there",1,true) and closes==0,
         "Enter beyond the camera's reach says so and does nothing: "..tostring(m.spoken[#m.spoken]))
     -- The key list on the map names the map's keys.
     m.key("F1",2)

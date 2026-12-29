@@ -1410,6 +1410,29 @@
   <content contentuid="BG3AccessLiftLowerEnd" version="1">extrémité basse</content>
   <content contentuid="BG3AccessLiftUpperEnd" version="1">extrémité haute</content>
   <content contentuid="BG3AccessLiftOnPlatform" version="1">sur la plateforme</content>
+  <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Entrée du pavé numérique</content>
+  <content contentuid="BG3AccessKeyNameEscape" version="1">Échap</content>
+  <content contentuid="BG3AccessKeyNameBackspace" version="1">Retour arrière</content>
+  <content contentuid="BG3AccessKeyNameTab" version="1">Tab</content>
+  <content contentuid="BG3AccessKeyNameSpace" version="1">Espace</content>
+  <content contentuid="BG3AccessKeyNameHome" version="1">Début</content>
+  <content contentuid="BG3AccessKeyNameEnd" version="1">Fin</content>
+  <content contentuid="BG3AccessKeyNamePageUp" version="1">Page précédente</content>
+  <content contentuid="BG3AccessKeyNamePageDown" version="1">Page suivante</content>
+  <content contentuid="BG3AccessKeyNameDelete" version="1">Suppr</content>
+  <content contentuid="BG3AccessKeyNameUp" version="1">Flèche haut</content>
+  <content contentuid="BG3AccessKeyNameDown" version="1">Flèche bas</content>
+  <content contentuid="BG3AccessKeyNameLeft" version="1">Flèche gauche</content>
+  <content contentuid="BG3AccessKeyNameRight" version="1">Flèche droite</content>
+  <content contentuid="BG3AccessKeyNameKeypad5" version="1">5 du pavé numérique</content>
+  <content contentuid="BG3AccessKeySignLeftBracket" version="1">crochet ouvrant</content>
+  <content contentuid="BG3AccessKeySignRightBracket" version="1">crochet fermant</content>
+  <content contentuid="BG3AccessKeySignApostrophe" version="1">apostrophe</content>
+  <content contentuid="BG3AccessKeySignPeriod" version="1">point</content>
+  <content contentuid="BG3AccessKeySignSlash" version="1">barre oblique</content>
+  <content contentuid="BG3AccessKeyNameCtrl" version="1">Ctrl</content>
+  <content contentuid="BG3AccessKeyNameShift" version="1">Maj</content>
+  <content contentuid="BG3AccessKeyNameAlt" version="1">Alt</content>
   <content contentuid="BG3AccessKeySignComma" version="1">virgule</content>
   <content contentuid="BG3AccessKeySignSemicolon" version="1">point-virgule</content>
   <content contentuid="BG3AccessKeySignColon" version="1">deux-points</content>
