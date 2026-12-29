@@ -16,6 +16,8 @@ local QUEST_HELP={"off","hints","guide","lead"}
 local SAMPLE_WAIT,SAMPLE_HOLD=0.5,3.5
 -- How long the pad's cursor must stand still to count as settled (its readings are 0.2 s apart).
 local PAD_SETTLE=0.45
+-- A step of more than this many metres between two ticks is no walk (a11y-world-host, h.noteJump).
+local CARRIED=15
 -- How far short of a scanner item the pad's cursor stands in a fight (B + L3), so the game's A
 -- walks there instead of acting on the item.
 local PAD_SHORT=1
@@ -567,7 +569,10 @@ function M.new(host,keys,audio,combat,field,minigames)
         local tourKey=group or (n.category..":"..n.subcategory)
         local present={}
         for _,item in ipairs(list) do present[item.id]=item end
-        local anchor=n.selected or n.tourAnchor
+        -- After a recentre the tour begins anew though something is selected: what I, Delete and X
+        -- mean stays, and the list starts with the nearest (the player's log, 2026-12-28).
+        local anchor=not n.tourAnew and (n.selected or n.tourAnchor) or nil
+        n.tourAnew=nil
         if n.tourKey~=tourKey or not n.tour or not anchor then
             n.tour={}; for _,item in ipairs(list) do n.tour[#n.tour+1]=item.id end
             n.tourKey=tourKey
@@ -694,7 +699,7 @@ function M.new(host,keys,audio,combat,field,minigames)
     end
     local function recenter()
         n.cursor=copy(n.actor.position); n.gridOrigin=copy(n.cursor); n.lastScan=-math.huge; n.audio.lastHeight=nil
-        n.tour=nil; n.tourAnchor=nil
+        n.tour=nil; n.tourAnchor=nil; n.tourAnew=true
         local room=host.roomAt and host.roomAt(n.cursor); n.roomId=room and room.id
     end
     local function surface(point,maxDelta)
@@ -3232,7 +3237,28 @@ function M.new(host,keys,audio,combat,field,minigames)
                 diagnose("map-world-cursor-kept",{cursor=copy(n.cursor),fromMap=kept.fromMap})
             end
             applyPendingCursor(actor,now)
-        else n.actor=actor end
+        else
+            -- Carried off within the level (the camp, a waypoint, a door that leads far away): the cursor
+            -- comes along. Left behind, it listed the place that was left, a kilometre off, and Delete
+            -- began a walk of 262 m on the beach for a target in the camp (2026-12-28).
+            local from=n.actor.position
+            local carried=distance(from,actor.position)>CARRIED
+            n.actor=actor
+            if carried then
+                diagnose("carried",{from=copy(from),to=copy(actor.position)})
+                -- A walk whose end is further off now is no walk under way. One the game leads through a
+                -- passage of its own goes on, and what was chosen for it stays chosen.
+                local w=n.walkWatch
+                local goal=w and (w.final or w.position)
+                local on=goal and distance(actor.position,goal)<distance(from,goal)
+                if w and not on then endWatch("carried"); n.useOnArrival=nil end
+                if not (on or n.passageWatch or n.passageRetry) then n.selected=nil end
+                dropPadAim(); n.items={}; n.view={}
+                -- On the journal's map it is the world's cursor, kept there for the way back.
+                if n.map then n.map.saved.cursor,n.map.saved.gridOrigin,n.map.saved.roomId=copy(actor.position),copy(actor.position),nil
+                else recenter() end
+            end
+        end
         -- Saved keys that clashed went back to their defaults (keys.restore): said once, when the
         -- world first has a character, and saved so.
         if n.keysGivenUp then

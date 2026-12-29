@@ -1105,7 +1105,9 @@ function M.new()
         h.lastPosition=copy(p); h.lastPositionId=id
         -- When the character last moved, for h.act to tell a walk from any other inactive controller.
         if before and distance(before,p)>0.01 then h.movedAt=h.time() end
-        if before and h.lastPositionScene==scene and distance(before,p)>15 then soft(function() h.noteJump(before,p) end); h.forgetFacts() end
+        if before and h.lastPositionScene==scene and distance(before,p)>15 then
+            soft(function() h.noteJump(before,p) end); h.forgetFacts(); h.carriedOff()
+        end
         -- A fight beginning keeps which unexplored openings the party can walk to: nothing on
         -- the way changed, and asking all 40 again cost 1 to 3 s in one tick, after which the
         -- sight answer was too old for a list ("World visibility unavailable"; fight of
@@ -1146,6 +1148,18 @@ function M.new()
         h.followAct(false,false)
         h.contextParts=watch.done()
         return h.actor
+    end
+    -- What was worked out for the place the party has just been carried away from: which unexplored
+    -- openings can be reached, and a room map still being built around it. The openings are searched
+    -- again only when the fog changes, so after a teleport to the camp those of the beach, 1000 m
+    -- off, stayed listed and Delete set out for one; and the build for the beach was finished before
+    -- the camp's began: "No room map yet" for 56 s (2026-12-28).
+    function h.carriedOff()
+        h.frontierCache=nil; h.frontierBy={}; h.frontierBorrowed=nil
+        for i=#h.jobs,1,-1 do
+            if h.jobs[i].name=="openings" or h.jobs[i].name=="rooms" then table.remove(h.jobs,i) end
+        end
+        h.roomJob=nil; h.shroudCache=nil
     end
     -- The game's own name and description of a surface type (its surface templates).
     function h.surfaceName(surfaceType)
@@ -2905,7 +2919,10 @@ function M.new()
     -- hands the frame back once the shared slice is spent; a single game call (one route) is never
     -- cut, so a frame may run over by one call. h.startJob(name, fn, done) starts a job, replacing
     -- one of that name; done(result, error) runs when it ends.
-    local WORK_BUDGET=4
+    -- The budget is a fifth of the time a frame takes, from WORK_BUDGET ms up to WORK_MOST: the mod
+    -- runs once a frame, and with the game held to 10 pictures a second (the player's own setting) 4 ms
+    -- of each 100 made the room map take 25 to 32 s (2026-12-28).
+    local WORK_BUDGET,WORK_MOST,WORK_SHARE=4,20,0.2
     h.jobs={}
     local jobTurn=0
     -- A job whose steps are each a costly game call paces here at every step; the room module,
@@ -2928,11 +2945,17 @@ function M.new()
     -- otherwise stop the room build and the unexplored search for seconds.
     local WORK_FRAME,WORK_REST_MAX=16,500
     function h.advanceJobs()
-        if #h.jobs==0 then h.workRestUntil=nil; return end
         local start=h.clock()
+        -- How long a frame takes, evened out; a pause (a screen, a load) is none.
+        local passed=h.workAt and start-h.workAt or WORK_FRAME
+        h.workAt=start
+        if passed>0 and passed<=250 then h.frameTime=(h.frameTime or WORK_FRAME)*0.8+passed*0.2 end
+        if #h.jobs==0 then h.workRestUntil=nil; return end
         if h.workRestUntil and start<h.workRestUntil then return end
         local R=_G.WorldRooms
-        local ends=start+WORK_BUDGET
+        local frame=h.frameTime or WORK_FRAME
+        local budget=math.max(WORK_BUDGET,math.min(WORK_MOST,frame*WORK_SHARE))
+        local ends=start+budget
         h.workEnds=ends
         if R then R.yield=h.pace end
         -- Each frame begins with the next job in turn, then the others while the budget lasts.
@@ -2952,8 +2975,8 @@ function M.new()
                 end
             end
         end
-        local over=h.clock()-start-WORK_BUDGET
-        h.workRestUntil=over>0 and h.clock()+math.min(over/WORK_BUDGET*WORK_FRAME,WORK_REST_MAX) or nil
+        local over=h.clock()-start-budget
+        h.workRestUntil=over>0 and h.clock()+math.min(over/budget*frame,WORK_REST_MAX) or nil
     end
     -- Rooms (a11y-world-rooms) over the explored part of the level: the game's AI grid is
     -- sampled into a 0.5 m raster spanning the explored area of the fog grid, segmented in
@@ -2988,6 +3011,7 @@ function M.new()
         local x0=shroud.MinX*0.5+minC*size-size; local z0=shroud.MinZ*0.5+minR*size-size
         local w=math.ceil(((maxC-minC+3)*size)/ROOM_CELL); local d=math.ceil(((maxR-minR+3)*size)/ROOM_CELL)
         -- A very large explored area keeps the window around the party.
+        local cut=w>ROOM_MAX or d>ROOM_MAX
         if w>ROOM_MAX then x0=math.max(x0,anchor[1]-ROOM_MAX*ROOM_CELL/2); w=ROOM_MAX end
         if d>ROOM_MAX then z0=math.max(z0,anchor[3]-ROOM_MAX*ROOM_CELL/2); d=ROOM_MAX end
         local walk,y,conn={}, {}, {}
@@ -3049,7 +3073,7 @@ function M.new()
         end)
         local rooms={}
         for index,room in ipairs(list) do room.id=index; rooms[room.label]=room end
-        return {x0=x0,z0=z0,w=w,d=d,cell=ROOM_CELL,y=y,res=res,rooms=rooms,list=list,count=#list,refY=refY}
+        return {x0=x0,z0=z0,w=w,d=d,cell=ROOM_CELL,y=y,res=res,rooms=rooms,list=list,count=#list,refY=refY,cut=cut}
     end
     local function roomLevel() return h.scene and h.scene:match("^(.-)/") or h.scene or "level" end
     local function roomCell(map,point)
@@ -3073,6 +3097,9 @@ function M.new()
         local i=roomCell(map,p)
         return i==nil or map.res.label[i]<0 or math.abs(map.y[i]-p[2])<=2
     end
+    -- Outside the window of a map that holds only part of the explored ground (cut): it knows nothing
+    -- here, and the next one is built around the character. A whole map is never left that way.
+    local function windowLeft(map,p) return map.cut==true and map.w~=nil and roomCell(map,p)==nil end
     -- Starts the room build when the map is stale; the build itself runs as background work
     -- (h.advanceJobs), within the frame budget it shares with the other jobs.
     function h.advanceRooms()
@@ -3089,7 +3116,7 @@ function M.new()
         if job and job.level==level then return end
         local map=h.roomMap
         local p=h.actor.position
-        local stale=not map or map.level~=level or math.abs(p[2]-map.refY)>ROOM_LAYER
+        local stale=not map or map.level~=level or math.abs(p[2]-map.refY)>ROOM_LAYER or windowLeft(map,p)
             or h.time()-map.at>=5 and (map.cells~=shroud.Cells or map.w~=nil and not sampledFloor(map,p))
         if not stale then return end
         local refY,step,anchor,cells=h.actor.position[2],h.actor.stepHeight or 0.6,copy(h.actor.position),shroud.Cells
