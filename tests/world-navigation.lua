@@ -639,6 +639,20 @@ do
     q.nav.cursor={0,0,30}; q.nav.touched="spot"; q.key("DELETE")
     check((q.spoken[#q.spoken] or ""):find("on the way: a fall of 4.6 metres",1,true)~=nil,"a fall on the way is told: "..tostring(q.spoken[#q.spoken]))
 end
+-- Escape is the game's until an action is readied, and then gives it up.
+do
+    local taken={}
+    local fight={status=function() return {} end,action=function(id) taken[#taken+1]=id; return true end,review=function() end}
+    local q=fixture(fight); local chords
+    q.host.publish=function(context,list) chords={}; for _,chord in ipairs(list) do chords[chord]=true end; q.published=context end
+    q.tick(1)
+    check(not chords[Keys.chord("ESCAPE")] and chords[Keys.chord("BACKSPACE")],"without a readied action Escape stays with the game")
+    fight.armed={name="Fire Bolt"}; q.tick(0.1)
+    check(chords[Keys.chord("ESCAPE")]==true,"with one it is ours")
+    q.nav.action("cancelAim"); check(taken[#taken]=="cancelAim","and goes to the fight's layer")
+    fight.armed=nil; q.tick(0.1)
+    check(not chords[Keys.chord("ESCAPE")],"and is given back with the action")
+end
 -- A config saved with story hints off before the helper existed starts with the helper off.
 do
     local old=fixture(nil,{storyHints=false})

@@ -1415,6 +1415,9 @@
   <content contentuid="BG3AccessAlreadyThere" version="1">schon da</content>
   <content contentuid="BG3AccessArrivedActsOnIt" version="1">Angekommen; das Ziel ist nah, Enter interagiert damit</content>
   <content contentuid="BG3AccessRouteFall" version="1">auf dem Weg: ein Sturz, [1] tief</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Bereite Aktion abbrechen</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">Der Cursor steht auf Eurer Figur. Wählt ein Ziel für [1] oder bewegt den Cursor</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] würde Euch selbst treffen. Enter noch einmal führt es dort aus</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter im Ziffernblock</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Rücktaste</content>

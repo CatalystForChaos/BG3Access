@@ -126,7 +126,12 @@ M.defaults={
     bind("keyHelp","Name the keys",{"F1"},2),
     -- Beside the key list: how the minigame that waits or runs is played (a11y-minigames).
     bind("minigameHelp","Explain the minigame",{"F2"},2),
+    -- Taken only while an action is readied (aiming, below): Escape is the game's own way to its menu,
+    -- and with an action still readied the menu opened over it (twice in the player's log, 2026-12-28).
+    bind("cancelAim","Cancel the readied action",{"ESCAPE"}),
 }
+-- Actions whose keys are ours only while an action is readied; the game has them otherwise.
+M.aiming={cancelAim=true}
 -- The pad (controller plan 5a): hold B for navigation, hold Back for information; a lone
 -- tap of either goes back to the game. Same action ids as the keys above. SDL controller
 -- button numbers; a chord is button + (modifier + 1) * 32, as the extender's PadInput

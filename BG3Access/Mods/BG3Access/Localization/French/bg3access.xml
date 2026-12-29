@@ -1415,6 +1415,9 @@
   <content contentuid="BG3AccessAlreadyThere" version="1">déjà sur place</content>
   <content contentuid="BG3AccessArrivedActsOnIt" version="1">Arrivée ; la cible est proche, Entrée agit dessus</content>
   <content contentuid="BG3AccessRouteFall" version="1">sur le chemin : une chute de [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Annuler l'action préparée</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">Le curseur est sur le personnage. Choisissez une cible pour [1] ou déplacez le curseur</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] toucherait l'endroit où se tient le personnage. Entrée encore une fois l'utilise là</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Entrée du pavé numérique</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Échap</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Retour arrière</content>

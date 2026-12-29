@@ -1415,6 +1415,9 @@
   <content contentuid="BG3AccessAlreadyThere" version="1">already there</content>
   <content contentuid="BG3AccessArrivedActsOnIt" version="1">Arrived; the target is near, Enter acts on it</content>
   <content contentuid="BG3AccessRouteFall" version="1">on the way: a fall of [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Cancel the readied action</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">The cursor is on the character. Choose a target for [1], or move the cursor</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] would hit the character's own place. Enter again uses it there</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Keypad Enter</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>

@@ -430,9 +430,11 @@ Z przygotowaną akcją (celowanie):
 - O: pełne rozbicie szansy trafienia i obrażeń.
 - Enter po kroku w skanerze (kropka, przecinek, Page Down): użycie akcji na wybranej istocie.
 - Enter po przesunięciu kursora: użycie akcji w miejscu kursora eksploracji; jeśli pod kursorem jest istota lub obiekt,
-  który można obrać za cel, to na nim.
+  który można obrać za cel, to na nim. Dopóki kursor jest na twojej postaci, nic się nie zużywa:
+  mod mówi, że brakuje celu. Akcja obszarowa prosi o drugi Enter, zanim zostanie użyta w miejscu
+  postaci.
 - Shift+Enter: przy czarze z kilkoma celami rzucenie go z dotychczas wybranymi celami.
-- Backspace albo Delete: anulowanie akcji.
+- Backspace, Delete albo Escape: anulowanie akcji.
 
 Ruch i atak:
 
@@ -461,7 +463,7 @@ Enterem potwierdzasz albo odmawiasz.
 
 - Spacja: koniec tury w walce albo cofnięcie zakończonej tury.
 - F1 do F4, [ i ]: zmiana członka drużyny. Mod mówi, kim teraz sterujesz.
-- Escape: menu gry.
+- Escape: menu gry. Gdy akcja jest przygotowana, anuluje ją.
 - Ctrl+M: mapa; z niej podróż do punktu orientacyjnego.
 - J (na ekranie Ctrl+J): dziennik: zadania i cele.
 

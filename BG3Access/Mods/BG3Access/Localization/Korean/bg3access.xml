@@ -1358,6 +1358,9 @@
   <content contentuid="BG3AccessAlreadyThere" version="1">이미 그곳에 있음</content>
   <content contentuid="BG3AccessArrivedActsOnIt" version="1">도착했습니다. 목표가 근처에 있습니다. Enter를 누르면 상호 작용합니다</content>
   <content contentuid="BG3AccessRouteFall" version="1">경로상의 추락: [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">준비한 행동 취소</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">커서가 캐릭터 위에 있습니다. 다음 행동의 대상을 고르거나 커서를 옮기십시오: [1]</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">캐릭터가 서 있는 자리에 맞습니다: [1]. Enter를 다시 누르면 그곳에 사용합니다</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">숫자 패드 Enter</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Esc</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>

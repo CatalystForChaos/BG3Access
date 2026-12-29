@@ -2481,7 +2481,10 @@ function M.new(host,keys,audio,combat,field,minigames)
             return
         end
         lines[1]=F("KeysCursor", "%s, move the cursor", moveKeyNames())
-        for _,id in ipairs(helpIds(fight)) do lines[#lines+1]=keyLine(id) end
+        local ids=helpIds(fight)
+        -- While aiming, first how to leave it.
+        if combat and combat.armed then table.insert(ids,1,"cancelAim") end
+        for _,id in ipairs(ids) do lines[#lines+1]=keyLine(id) end
         speak(table.concat(lines,". "))
     end
     -- A chord bound to a helper only while that helper is on (the quest guide's, lead), else
@@ -2986,8 +2989,9 @@ function M.new(host,keys,audio,combat,field,minigames)
                 chords=captureChords
             else for _,key in ipairs({"UP","DOWN","LEFT","RIGHT","RETURN","KP_ENTER","ESCAPE","SPACE","HOME","END"}) do chords[#chords+1]=keys.chord(key) end end
         else
+            local armed=combat~=nil and combat.armed~=nil
             for _,binding in ipairs(n.bindings) do
-                if n.enabled or binding.id=="toggle" then for _,chord in ipairs(binding.chords) do chords[#chords+1]=chord end end
+                if (n.enabled or binding.id=="toggle") and (armed or not keys.aiming[binding.id]) then for _,chord in ipairs(binding.chords) do chords[#chords+1]=chord end end
             end
         end
         n.context="world/"..n.actor.context.."/"..n.serial

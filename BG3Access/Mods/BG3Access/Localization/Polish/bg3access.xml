@@ -1415,6 +1415,9 @@
   <content contentuid="BG3AccessAlreadyThere" version="1">już na miejscu</content>
   <content contentuid="BG3AccessArrivedActsOnIt" version="1">Na miejscu; cel jest blisko, Enter działa na niego</content>
   <content contentuid="BG3AccessRouteFall" version="1">na drodze: upadek z wysokości [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Anuluj przygotowaną akcję</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">Kursor jest na postaci. Wybierz cel dla [1] albo przesuń kursor</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] trafi w miejsce, gdzie stoi postać. Enter jeszcze raz używa tam</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter na klawiaturze numerycznej</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>

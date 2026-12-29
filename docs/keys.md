@@ -412,9 +412,11 @@ With an action readied (aiming):
 - O: full breakdown of the hit chance and damage.
 - Enter or I after a scanner step (Period, Comma, Page Down): use the action on the selected creature.
 - Enter or I after moving the cursor: use the action at the exploration cursor; on a creature or an
-  object that can be targeted under the cursor, on that.
+  object that can be targeted under the cursor, on that. With the cursor still on your own
+  character nothing is used up: you hear that a target is missing. An area action asks for a
+  second Enter before it is used on your own place.
 - Shift+Enter: with a spell that takes several targets, cast it with the targets chosen so far.
-- Backspace or Delete: cancel the action.
+- Backspace, Delete or Escape: cancel the action.
 
 Moving and attacking:
 
@@ -443,7 +445,7 @@ confirm or decline.
 
 - Space: end turn in a fight, or take an ended turn back.
 - F1 to F4, [ and ]: switch party members. The mod says who you now control.
-- Escape: the game menu.
+- Escape: the game menu. While an action is readied, it cancels the action.
 - Ctrl+M: the map; travel to a waypoint from it.
 - J (Ctrl+J inside a screen): the journal: quests and objectives.
 

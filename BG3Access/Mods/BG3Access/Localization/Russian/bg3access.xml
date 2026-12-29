@@ -1415,6 +1415,9 @@
   <content contentuid="BG3AccessAlreadyThere" version="1">уже на месте</content>
   <content contentuid="BG3AccessArrivedActsOnIt" version="1">На месте; цель рядом, Enter — действие с ней</content>
   <content contentuid="BG3AccessRouteFall" version="1">на пути: падение с высоты [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Отменить готовое действие</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">Курсор на вашем персонаже. Выберите цель для «[1]» или сдвиньте курсор</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] заденет место, где стоит ваш персонаж. Enter ещё раз применит здесь</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter на цифровом блоке</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>
