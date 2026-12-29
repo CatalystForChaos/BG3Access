@@ -1419,7 +1419,19 @@
   <content contentuid="BG3AccessKeySignRightParen" version="1">nawias zamykający</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">gwiazdka</content>
   <content contentuid="BG3AccessNotEquipped" version="1">niezałożone</content>
+  <content contentuid="BG3AccessCombatProvokesAgain" version="1">Prowokuje ataki okazyjne. Ten sam klawisz jeszcze raz wykona to mimo wszystko</content>
+  <content contentuid="BG3AccessCombatDetailsOnSpace" version="1">niedostępne, spacja odczytuje szczegóły</content>
   <content contentuid="BG3AccessRandomLookNone" version="1">jeszcze nie utworzono</content>
+  <content contentuid="BG3AccessWalkArrived" version="1">Na miejscu</content>
+  <content contentuid="BG3AccessAlreadyThere" version="1">już na miejscu</content>
+  <content contentuid="BG3AccessArrivedActsOnIt" version="1">Na miejscu; cel jest blisko, Enter działa na niego</content>
+  <content contentuid="BG3AccessRouteFall" version="1">na drodze: upadek z wysokości [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Anuluj przygotowaną akcję</content>
+  <content contentuid="BG3AccessCombatDidNotMove" version="1">Postać się nie ruszyła</content>
+  <content contentuid="BG3AccessCombatAimingSelf" version="1">[1], na siebie. Enter używa</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">Kursor jest na postaci. Wybierz cel dla [1] albo przesuń kursor</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] trafi w miejsce, gdzie stoi postać. Enter jeszcze raz używa tam</content>
+  <content contentuid="BG3AccessCombatAttackSpot" version="1">miejsce ataku [1]</content>
   <content contentuid="BG3AccessAdjustEnd" version="1">koniec</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter na klawiaturze numerycznej</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>

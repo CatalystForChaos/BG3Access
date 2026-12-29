@@ -94,14 +94,16 @@ function M.new()
 
     -- Action resources by name, from the static ActionResource definitions.
     local resourceNames
-    local function resourcesOf(entity)
-        if not resourceNames then
-            resourceNames = {}
-            for _, id in ipairs(soft(function() return Ext.StaticData.GetAll("ActionResource") end) or {}) do
-                local def = soft(function() return Ext.StaticData.Get(id, "ActionResource") end)
-                if def then resourceNames[tostring(id)] = def.Name end
-            end
+    local function nameResources()
+        if resourceNames then return end
+        resourceNames = {}
+        for _, id in ipairs(soft(function() return Ext.StaticData.GetAll("ActionResource") end) or {}) do
+            local def = soft(function() return Ext.StaticData.Get(id, "ActionResource") end)
+            if def then resourceNames[tostring(id)] = def.Name end
         end
+    end
+    local function resourcesOf(entity)
+        nameResources()
         local out = {}
         soft(function()
             for id, entries in pairs(entity.ActionResources.Resources) do
@@ -376,6 +378,30 @@ function M.new()
         radialPick = { spell = spell, name = name, at = h.time() }
     end
 
+    -- An item in a slot (a scroll, a special arrow, something to throw) is a VMItem. It has none of an
+    -- action's fields, and each one asked for is a miss the extender logs (162 in 5 s of aiming a
+    -- scroll, 2026-12-28).
+    local function holdsItem(slot, content)
+        return content ~= nil and (tostring(soft(function() return content.Type end) or ""):find("VMItem", 1, true) ~= nil
+            or tostring(prop(slot, "SlotType") or ""):match("([%w_]+)$") == "Item")
+    end
+    -- What a readied item casts is not on its slot: it is the spell its cast holds, and before there is
+    -- one the spell the game previews, "" until it does. Until 2026-12-15 the item's name stood in for
+    -- it, no preview of the game's ever matched ("wanted Scroll of Revivify, the game previews
+    -- Teleportation_Revivify_Scroll"), and every target said "No preview for this target".
+    local function castByItem()
+        local _, _, me = selected()
+        local cast = me and soft(function() return me.SpellCastIsCasting.Cast.ClientSpellCastState.Spell.Prototype end)
+        if cast and tostring(cast) ~= "" then return tostring(cast) end
+        return soft(function()
+            local task = me.ClientCharacter.InputController.PreviewTask
+            return tostring(task.TaskType) == "Spell" and tostring(task.Spell.Prototype) or ""
+        end) or ""
+    end
+    -- An item counts as readied from the first sign of what it casts on: a potion drunk from the bag
+    -- stays the game's active slot as well, with nothing to aim ("Aiming Healing Potion", live 2026-12-28).
+    -- Its key stays the slot's, so the cast appearing a moment later is the same readied action.
+    local itemAimed
     -- The readied action: { key, name } (the slot and its level), or nil. from: the
     -- CurrentPlayer of another HUD widget (the controller HUD has no HotBar).
     function h.armed(from)
@@ -384,21 +410,22 @@ function M.new()
         local slot = prop(ui, "ActiveSlot")
         if not slot then
             if ui then radialArmed = nil end
+            itemAimed = nil
             return nil
         end
         local content = prop(slot, "Content")
-        local prototype = prop(content, "PrototypeID")
+        local item = holdsItem(slot, content)
+        local prototype = not item and prop(content, "PrototypeID") or nil
         if prototype == "" then prototype = nil end
-        local slotType = tostring(prop(slot, "SlotType")):match("([%w_]+)$")
         -- The HUD can leave a reaction such as Bardic Roll in ActiveSlot while the game
         -- previews walking. A reaction label alone is not a readied spell. Item slots
         -- carry a VMItem instead of a spell prototype.
-        if not content or (not prototype and slotType ~= "Item") then
-            radialArmed = nil
+        if not content or not (prototype or item) then
+            radialArmed, itemAimed = nil, nil
             return nil
         end
         local name = text(prop(content, "Name")) or h.translate("CombatAction", "action")
-        local id = tostring(prototype or name)
+        local id = item and "item/" .. tostring(prop(content, "EntityUUID") or name) or tostring(prototype)
         -- Hovering a creature or a body makes the game preview its default attack in a slot that
         -- is not on any bar (SlotIndex -1, live 2026-11-20). Only a slot the player readied counts.
         -- The pad's radial readies the main-hand and ranged attacks into that same slot (live
@@ -411,25 +438,22 @@ function M.new()
             radialArmed = id
             if picked then radialPick = nil end
         else radialArmed = nil end
-        -- An item's slot (a scroll) names no spell: the spell is the one its cast holds. Until
-        -- 2026-12-15 the scroll's name stood in for it, no preview of the game's ever matched
-        -- ("wanted Scroll of Revivify, the game previews Teleportation_Revivify_Scroll"), and
-        -- every target said "No preview for this target". The key stays the slot's, so the cast
-        -- appearing a moment later is the same readied action.
-        local spell = id
-        if not prototype then
-            local _, _, me = selected()
-            local cast = me and soft(function() return me.SpellCastIsCasting.Cast.ClientSpellCastState.Spell.Prototype end)
-            if cast and tostring(cast) ~= "" then spell = tostring(cast) end
+        if item then
+            local spell = castByItem()
+            if spell ~= "" then itemAimed = id elseif itemAimed ~= id then return nil end
+            return { key = id, name = name, spell = spell, targeting = "", item = true }
         end
-        return { key = id .. "/" .. tostring(prop(content, "SpellSlotLevel") or ""), name = name, spell = spell,
+        itemAimed = nil
+        return { key = id .. "/" .. tostring(prop(content, "SpellSlotLevel") or ""), name = name, spell = id,
             targeting = tostring(prop(content, "TargetingType") or "") }
     end
 
     local function strings(o, name)
         local out = {}
         for _, entry in ipairs(list(o, name)) do
-            local t = text(prop(entry, "Text")) or text(prop(entry, "Name")) or text(prop(entry, "Description"))
+            -- An advantage has its Description alone (TargetInfo.xaml, AdvantageItemTemplate).
+            local advantage = tostring(soft(function() return entry.Type end) or ""):find("VMAdvantage", 1, true)
+            local t = not advantage and (text(prop(entry, "Text")) or text(prop(entry, "Name"))) or text(prop(entry, "Description"))
                 or text(entry)
             if t then out[#out + 1] = t end
         end
@@ -456,7 +480,8 @@ function M.new()
     function h.previewFrom(target, spell, point, base)
         local nav = Ext.Navigation
         local _, _, me = selected()
-        if not (nav and nav.GetHitChance and nav.ValidateFrom) or not me or not target or type(spell) ~= "string" or not point then return nil end
+        if not (nav and nav.GetHitChance and nav.ValidateFrom) or not me or not target or type(spell) ~= "string" or spell == ""
+            or not point then return nil end
         local okHit, hit = pcall(nav.GetHitChance, me, spell, target, point)
         local okVerdict, verdict = pcall(nav.ValidateFrom, me, spell, target, point)
         if not okHit or not okVerdict or type(verdict) ~= "table" then return nil end
@@ -500,6 +525,7 @@ function M.new()
     local function sameSpell(a, b)
         if a == nil or b == nil then return nil end
         a, b = tostring(a), tostring(b)
+        if a == "" or b == "" then return false end
         if a == b or containerOf(a) == b or containerOf(b) == a then return true end
         return rootOf(a) == rootOf(b)
     end
@@ -548,8 +574,9 @@ function M.new()
         -- spell's, "No preview for this target"). The preview task itself has matched by then
         -- (h.previewMatches), so the answer is taken.
         if r.previewSpellFor == false then
-            local content = prop(prop(prop(currentPlayer(), "UIData"), "ActiveSlot"), "Content")
-            if content and not prop(content, "PrototypeID") then r.previewSpellFor = nil end
+            local slot = prop(prop(currentPlayer(), "UIData"), "ActiveSlot")
+            local content = prop(slot, "Content")
+            if content and (holdsItem(slot, content) or not prop(content, "PrototypeID")) then r.previewSpellFor = nil end
         end
         local cast = soft(function() return me.SpellCastIsCasting.Cast end)
         local targeting = cast and soft(function() return cast.ClientSpellCastTargeting end)
@@ -951,6 +978,44 @@ function M.new()
         local _, _, me = selected()
         return me and _G.Nav.positionOf(me)
     end
+    -- What using an item costs: its stats' UseCosts ("BonusActionPoint:1"), which the foot of the
+    -- item's card shows. A list of { name, amount }, or nil for one that costs nothing. Not of what is
+    -- worn or wielded: a weapon's costs are its attack's.
+    local itemCosts = {}
+    function h.itemCost(uuid)
+        local entity = type(uuid) == "string" and uuid ~= "" and soft(Ext.Entity.Get, uuid) or nil
+        local id = entity and soft(function() return entity.Data.StatsId end)
+        if type(id) ~= "string" or id == "" then return nil end
+        if itemCosts[id] == nil then
+            local costs = {}
+            local worn = soft(function() return entity.Equipable end) ~= nil
+            local stats = not worn and soft(Ext.Stats.Get, id) or nil
+            local raw = stats and soft(function() return stats.UseCosts end)
+            for name, amount in (type(raw) == "string" and raw or ""):gmatch("([%w_]+):([%d%.]+)") do
+                costs[#costs + 1] = { name = name, amount = tonumber(amount) }
+            end
+            itemCosts[id] = costs
+        end
+        return itemCosts[id][1] and itemCosts[id] or nil
+    end
+    -- What the selected character has left of a resource, by the game's own name for it and, for
+    -- spell slots, its level; nil when it has nothing of that kind.
+    function h.resourceLeft(name, level)
+        local _, _, me = selected()
+        if not me or type(name) ~= "string" then return nil end
+        nameResources()
+        local left
+        soft(function()
+            for id, entries in pairs(me.ActionResources.Resources) do
+                if resourceNames[tostring(id)] == name then
+                    for i = 1, #entries do
+                        if (tonumber(entries[i].Level) or 0) == (level or 0) then left = (left or 0) + entries[i].Amount end
+                    end
+                end
+            end
+        end)
+        return left
+    end
     -- Whether the game's preview is about this target and this action yet: its preview task
     -- (ecl::CharacterTask_Spell, or DefaultTargetAction for a hover on an enemy) names both.
     -- The preview's numbers in UIData carry neither, and read a fixed moment after aiming they
@@ -1086,20 +1151,22 @@ function M.new()
     -- no sign of a pending answer: one stayed open 19 frames, the answer long final, until the
     -- next aim, and the ettercap was not said at all. Replayed over both fights' records (70
     -- aims), every aim the game took was read on the answer that then stood, 3 to 15 frames in.
+    -- A field this kind of task lacks (a walk has no spell's) reads as nothing.
+    local function word(read) local value = soft(read); return tostring(value) end
     local function answerPrint(me)
         local task = soft(function() return me.ClientCharacter.InputController.PreviewTask end)
         if not task then return nil end
         local function at(p) return p and string.format("%.2f %.2f %.2f", p[1], p[2], p[3]) or "-" end
         local function whom(t) return t and (uuidOf(soft(function() return t.Target end)) or "-") .. "@" .. at(soft(function() return t.Position end)) or "-" end
-        local parts = { tostring(soft(function() return task.TaskType end)), whom(soft(function() return task.Target end)) }
+        local parts = { word(function() return task.TaskType end), whom(soft(function() return task.Target end)) }
         local result = soft(function() return task.Result end)
         parts[#parts + 1] = result and whom(soft(function() return result.Target end)) .. at(soft(function() return result.Position end)) or "-"
         parts[#parts + 1] = at(soft(function() return task.MoveInSpellRangeCache.Solution.field_0 end))
-        for _, name in ipairs({ "PathId", "PreviousPathId", "PathDistance" }) do parts[#parts + 1] = tostring(soft(function() return task[name] end)) end
-        parts[#parts + 1] = tostring(soft(function() return task.TaskInfo.Succeeded end))
-        parts[#parts + 1] = tostring(soft(function() return task.TaskInfo.Error end))
+        for _, name in ipairs({ "PathId", "PreviousPathId", "PathDistance" }) do parts[#parts + 1] = word(function() return task[name] end) end
+        parts[#parts + 1] = word(function() return task.TaskInfo.Succeeded end)
+        parts[#parts + 1] = word(function() return task.TaskInfo.Error end)
         for _, line in ipairs(soft(function() local a = {}; for _, x in ipairs(task.TaskInfo.Texts) do a[#a + 1] = x end; return a end) or {}) do
-            parts[#parts + 1] = tostring(soft(function() return line.Handle.Handle end))
+            parts[#parts + 1] = word(function() return line.Handle.Handle end)
         end
         local busy = false
         local aimed = parts[1] == "Spell" and uuidOf(soft(function() return task.Target.Target end))
@@ -1116,7 +1183,7 @@ function M.new()
             if entry then
                 local launch, aim = soft(function() return entry.LaunchPosition end), soft(function() return entry.AimPosition end)
                 parts[#parts + 1] = (uuidOf(soft(function() return entry.Target end)) or "-") .. at(launch) .. at(aim)
-                    .. tostring(soft(function() return entry.PathInterrupted end)) .. tostring(soft(function() return entry.ReachesTarget end))
+                    .. word(function() return entry.PathInterrupted end) .. word(function() return entry.ReachesTarget end)
                     .. at(soft(function() return entry.EndPosition end))
                 if launch and start and flat(launch, start) > SAME_SPOT then busy = true end
             end
@@ -1408,6 +1475,8 @@ function M.new()
         if aimTarget ~= target then setAim(target, isPoint, h.time() + CLICK_HOLD)
         elseif aimUntil then aimUntil = h.time() + CLICK_HOLD end
         clickHold = h.time() + CLICK_HOLD
+        -- A Shift or Ctrl the game still counts as held would turn the click into a climb or an attack.
+        if event == "Action1" and h.leaveModes then h.leaveModes() end
         local rest = not pad and type(event) == "string" and beginRest(what) or nil
         Ext.OnNextTick(function()
             Ext.OnNextTick(function()
@@ -1602,6 +1671,35 @@ function M.new()
             end
         end)
     end
+    -- The left Shift is the game's climbing mode and the left Ctrl its attack mode, each for as long
+    -- as the game counts the key as held. A key that stayed held there made every use, pick up and
+    -- loot lose against walking (MoveTo answers priority 20 instead of 3) or against an attack on the
+    -- very object (25): "Interacting with" was said and nothing came of it, three times on 27 and
+    -- 28 December 2026. Our keys that act are pressed without Shift and Ctrl, so both modes are over
+    -- by then: the game is told so through its own two events, as it is when the keys are let go. On
+    -- the pad the same release switches the modes instead (CharacterInputHandler::HandleInput), so
+    -- never there, by the game's own record of what steers the character.
+    local MODES = { "ClimbingToggle", "DestructionToggle" }
+    local KEYBOARD = 0 -- EInputDeviceId.Key
+    local modesNoted
+    function h.leaveModes()
+        if padMode() or not (Ext.Input and Ext.Input.FireInputEvent) then return false end
+        local _, _, me = selected()
+        local flags = me and soft(function()
+            local f = me.ClientCharacter.InputController.Flags
+            return f ~= nil and tostring(f) or nil
+        end)
+        if not flags or flags:find("ControllerMode", 1, true) then return false end
+        local left = true
+        for _, name in ipairs(MODES) do
+            local ok, sent, detail = pcall(Ext.Input.FireInputEvent, name, false, 0, KEYBOARD)
+            if not (ok and sent) then
+                left = false
+                if not modesNoted then modesNoted = true; trace("mode " .. name .. " not left: " .. tostring(ok and detail or sent)) end
+            end
+        end
+        return left
+    end
     -- A short hover with nothing readied, so the game previews its default attack.
     function h.hover(entity) if entity and not padMode() then setAim(entity, false, h.time() + CLICK_HOLD + 0.5) end end
     -- The game's own answer for using what stands under that hover, for the world's Enter:
@@ -1646,10 +1744,93 @@ function M.new()
     -- cancelled first, as a sighted player's right click does, or the click would cast it there.
     -- On the pad it is A on the point, as the pad's own cursor walks. Until 2026-12-08 the server
     -- walked it (Osi.CharacterMoveToPosition) with the layer's own check of the movement left.
-    function h.moveTo(point)
+    -- done(started, why): whether the character then began to walk. A click the game takes is no
+    -- walk yet: of 90 orders in one night's fights 53 moved nobody (2026-12-25). The click went
+    -- 0.1 s after the hover, before the game had worked out the way to the new spot, and each
+    -- further press began that anew. So the click waits for the game's own walk preview to name the
+    -- spot and hold still (at most MOVE_PREVIEW s), an order on its way is not begun again by the
+    -- next press, and the character's own place tells whether it moved (within MOVE_START s).
+    -- A walk that draws attacks of opportunity is not begun by the press that asks for it: a sighted
+    -- player sees the warning at the cursor before clicking, and I and Delete walked off without a
+    -- word (four times on 26 and 28 December 2026; one of the characters died of it a turn later). The
+    -- game's own preview, waited for anyway, says so, and done(false, nil, true) tells it; the same walk
+    -- asked for again in the same turn, from the same place, is what the player wants. A spot whose
+    -- own preview has said it (a11y-combat: the plan of the first Delete, Enter's question) counts as
+    -- told, and so does the thing at its end (other), which the order may name instead. The core
+    -- forgets it with each new turn (provokeTold without a point): by then the enemies stand elsewhere.
+    local SAME_PLACE = 1
+    local provoked
+    local function between(a, b) return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2) end
+    function h.provokeTold(point, other)
+        local from = point and h.position()
+        local function kept(p) return p and { p[1], p[2], p[3] } or nil end
+        provoked = from and { point = kept(point), other = kept(other), from = kept(from) } or nil
+    end
+    function h.provokeKnown(point)
+        local from = h.position()
+        return provoked ~= nil and from ~= nil and between(provoked.from, from) <= SAME_PLACE
+            and (between(provoked.point, point) <= SAME_PLACE or provoked.other ~= nil and between(provoked.other, point) <= SAME_PLACE)
+    end
+    local MOVE_PREVIEW, MOVE_START, MOVED = 1.0, 1.5, 0.2
+    local moving
+    function h.moveTo(point, done)
         if type(point) ~= "table" then return false end
+        local began = h.time()
+        if moving and began < moving.due then return true end
         if h.armed() then h.cancel() end
-        return fireOn({ point[1], point[2], point[3] }, true, "Action1", "A", "move")
+        local spot = { point[1], point[2], point[3] }
+        local from = h.position()
+        local order = { due = began + MOVE_PREVIEW + MOVE_START + 1 }
+        moving = order
+        local function ended(started, why, provokes)
+            if order.ended then return end
+            order.ended = true
+            if moving == order then moving = nil end
+            if done then done(started, why, provokes) end
+        end
+        local function watch()
+            local since = h.time()
+            local function look()
+                local at = h.position()
+                local gone = at and from and math.sqrt((at[1] - from[1]) ^ 2 + (at[2] - from[2]) ^ 2 + (at[3] - from[3]) ^ 2)
+                -- A place that cannot be read says nothing; the order stands.
+                if not gone or gone > MOVED then ended(true); return end
+                if h.time() - since < MOVE_START then Ext.OnNextTick(look); return end
+                -- The reason is the game's for this very spot, or none.
+                local match, kind = h.walkPreviewMatches(spot)
+                local p = match and h.preview() or nil
+                local why = p and p.info and p.info[1] or nil
+                trace(string.format("move not begun: task=%s for the spot=%s canExecute=%s info=%s", tostring(kind), tostring(match),
+                    tostring(p and p.canExecute), table.concat(p and p.info or {}, " | ")))
+                ended(false, why)
+            end
+            look()
+        end
+        local function click()
+            local sent, why = fireOn(spot, true, "Action1", "A", "move", function(ok, reason)
+                if ok then watch() else ended(false, reason) end
+            end)
+            if not sent then ended(false, why) end
+        end
+        if padMode() then click(); return true end
+        setAim(spot, true, order.due)
+        local function previewed()
+            local match = h.walkPreviewMatches(spot)
+            local waited = h.time() - began
+            if match == nil or match and h.answerSettled() or waited >= MOVE_PREVIEW then
+                local p = match and h.preview() or nil
+                trace(string.format("move previewed=%s after %.2f s, aoo=%s", tostring(match), waited, tostring(p and p.aoo)))
+                if p and p.aoo and not h.provokeKnown(spot) then
+                    h.provokeTold(spot)
+                    if aimTarget == spot then setAim(nil) end
+                    ended(false, nil, true); return
+                end
+                click(); return
+            end
+            Ext.OnNextTick(previewed)
+        end
+        Ext.OnNextTick(previewed)
+        return true
     end
     function h.cancel() return run(dc("HotBar"), "ActionCancelCommand", nil) end
     -- A readied action that takes several targets (Magic Missile's three darts) or spends a pool
@@ -1671,10 +1852,12 @@ function M.new()
     function h.targeting()
         local player, _, me = selected()
         local ui = prop(player, "UIData")
-        local content = prop(prop(ui, "ActiveSlot"), "Content")
+        local slot = prop(ui, "ActiveSlot")
+        local content = prop(slot, "Content")
         if not content then return nil end
-        local max = tonumber(prop(content, "MaxTargets")) or 1
-        local pool = tonumber(prop(content, "MaxTargetingHP")) or 0
+        local item = holdsItem(slot, content)
+        local max = not item and tonumber(prop(content, "MaxTargets")) or 1
+        local pool = not item and tonumber(prop(content, "MaxTargetingHP")) or 0
         local t = { max = max, pool = pool > 0 and pool or nil, chosen = 0, names = {},
             canForce = prop(prop(ui, "ActiveTask"), "CanForceCast") == true }
         local targeting = me and soft(function() return me.SpellCastIsCasting.Cast.ClientSpellCastTargeting end)

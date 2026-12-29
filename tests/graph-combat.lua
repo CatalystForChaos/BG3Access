@@ -112,6 +112,21 @@ local jumpSlot = bindings[jump.key].slot
 local card = { Name = "contentContainer", DataContext = jumpSlot, ToolTip = {} }
 controls[#controls + 1] = card
 check(bindings[jump.key].findTooltip and bindings[jump.key].findTooltip() == card, "an action's tooltip is its slot's own card")
+check(bindings[jump.key].tooltipLabel(card) == "Jump" and bindings[jump.key].tooltipLabel({ Name = "Slot" }) == "Jump"
+    and bindings[jump.key].tooltipLabel({ Name = "hotkey" }) == nil,
+    "the card's title is the action, not the key over its slot")
+do
+    -- Enter on a greyed-out action: what it lacks, else that Space has the details.
+    local said, speak = nil, ui.speak
+    ui.speak = function(line) said = line end
+    local greyed = slot("Leap", { canUse = false })
+    local denied = { slot = greyed, usable = false, findTooltip = function() end }
+    check(G.perform(denied, "activate") and said == "unavailable, Space reads the details", "nothing lacks: " .. tostring(said))
+    greyed.Content.CostSummary = { { Name = "Bonus action", Value = 0, MaxValue = 1 } }
+    check(G.perform(denied, "activate") and said == "unavailable, needs Bonus action", "what lacks is named: " .. tostring(said))
+    check(G.perform({ slot = {}, usable = false }, "activate") and said == "unavailable", "a level of a spell has no card: " .. tostring(said))
+    ui.speak = speak
+end
 table.remove(controls)
 check(bindings["character/sheet"].tooltipControl and bindings["weapons/MeleeWeapon"].tooltipControl,
     "the bar's buttons carry the control the game hangs their tooltip on")
@@ -340,6 +355,7 @@ do
     local bolt = slot("Fire Bolt", { cost = "Action", target = "Target", canUse = false })
     bolt.Content.CostSummary = { { Name = "Action point", Value = 0, MaxValue = 1 } }
     local potion = slot("Potion", { type = "Item" }); potion.Content.Count = 3
+    potion.Content.EntityUUID = "potion"
     local empty = { CanUse = false, SlotType = "None" }
     -- The page (an ls.PageView) has its bar as DataContext and starts at its StartIndex; the bar
     -- list's SelectedIndex is never set in the game (live 2026-12-21), so it is left out here.
@@ -356,6 +372,31 @@ do
     check(radial.entries[1].label == "Rage, bonus action, self", "a slot is said as on the bar: " .. radial.entries[1].label)
     check(radial.entries[2].label:find("^unavailable, Fire Bolt, needs Action point, action"), "an unavailable slot says why: " .. radial.entries[2].label)
     check(radial.entries[3].label == "Potion, 3 left" and radial.entries[4].label == "", "items say how many; empty slots stay in place, silent")
+    -- The bar's own copy of what is left goes stale; the character's resources decide.
+    local savedUI = _G.WorldUI
+    bolt.Content.CostSummary = { { Name = "Action point", TypeId = "ActionPoint", Level = 0, Value = 1, MaxValue = 1 }, { Name = "Spell slot", TypeId = "SpellSlot", Level = 2, Value = 1, MaxValue = 1 } }
+    _G.WorldUI = { combatHost = { radialPointed = function() end, resourceLeft = function(name, level) return name == "ActionPoint" and 0 or name == "SpellSlot" and level == 2 and 3 or nil end } }
+    radial = G.inspect({ object = radialRoot, name = "HotBar" })
+    check(radial.entries[2].label:find("^unavailable, Fire Bolt, needs Action point, action"), "a spent action is named although the bar still shows it: " .. radial.entries[2].label)
+    _G.WorldUI.combatHost.resourceLeft = function() return 1 end
+    radial = G.inspect({ object = radialRoot, name = "HotBar" })
+    check(radial.entries[2].label:find("^unavailable, Fire Bolt, action"), "nothing is made up when nothing lacks: " .. radial.entries[2].label)
+    -- An item says what using it takes, and what of that is missing ("unavailable, Healing Potion, 4 left"
+    -- gave neither, 2026-12-28).
+    _G.WorldUI.combatHost.itemCost = function(uuid) return uuid == "potion" and { { name = "BonusActionPoint", amount = 1 } } or nil end
+    radial = G.inspect({ object = radialRoot, name = "HotBar" })
+    check(radial.entries[3].label == "Potion, bonus action, 3 left", "an item says its cost: " .. radial.entries[3].label)
+    potion.CanUse = false
+    _G.WorldUI.combatHost.resourceLeft = function(name) return name == "BonusActionPoint" and 0 or 1 end
+    radial = G.inspect({ object = radialRoot, name = "HotBar" })
+    check(radial.entries[3].label == "unavailable, Potion, needs bonus action, 3 left", "and what is missing: " .. radial.entries[3].label)
+    _G.WorldUI.combatHost.resourceLeft = function() return 1 end
+    radial = G.inspect({ object = radialRoot, name = "HotBar" })
+    check(radial.entries[3].label == "unavailable, Potion, bonus action, 3 left", "with nothing missing, still its cost: " .. radial.entries[3].label)
+    potion.CanUse = true
+    _G.WorldUI = savedUI
+    bolt.Content.CostSummary = { { Name = "Action point", Value = 0, MaxValue = 1 } }
+    radial, radialBindings = G.inspect({ object = radialRoot, name = "HotBar" })
     check(radial.focusKey == "radial/2" and radial.noGameFocus, "the focus is the slot under the stick")
     check(radialBindings["radial/1"].description == "Enter a rage.", "the description waits for the tooltip reader")
     check(not G.perform(radialBindings["radial/1"], "activate"), "the game uses the slot, not the graph")

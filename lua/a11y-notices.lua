@@ -49,9 +49,18 @@ M.TALK = { Dialogue = true, DialogueNPC = true }
 -- Overhead lines said from the game's log instead (a11y-combat collapseXp): the experience number
 -- is drawn over a character only while it is on screen, the log line always comes (2026-12-13).
 M.OVERHEAD_ELSEWHERE = { Experience = true }
+-- A status gained or lost writes its bare name over a head. In a fight the game's log tells it in full,
+-- a moment before or after ("Dash", then "Myrana has lost the condition: Dash", 2026-12-26), so it
+-- waits LOG_WAIT ms and is said, with whose head it is over, only when no line of the log told it.
+-- What stands there in the first LOADED ms are the conditions a loaded game has had all along: "Dash"
+-- was said after every load.
+M.STATUS = "Status"
+M.LOG_WAIT, M.LOADED = 900, 4000
+-- The banner of a new waypoint, left out when a11y-nav has just named the waypoint itself.
+M.WAYPOINT_BANNER = "h785b33e1gb081g4e67g8211gacd00d7d498f"
 
 function M.new(host)
-    local N = { shown = {}, lastScan = -math.huge, unsaid = {} }
+    local N = { shown = {}, lastScan = -math.huge, unsaid = {}, status = {} }
     local function clean(value)
         if not value then return nil end
         value = value:gsub("<[Bb][Rr]%s*/?>", ". "):gsub("<[^<>]->", "")
@@ -140,7 +149,7 @@ function M.new(host)
             host.log("[notices] a roll's character is unread; tried " .. table.concat(OWNER_FIELDS, ", ") .. " on " .. tostring(ui.class(character)))
         end
     end
-    local function overheads(ui, widget, out, subtitles, unsaid)
+    local function overheads(ui, widget, out, subtitles, unsaid, statuses)
         local owner
         ui.walk(widget, function(object)
             local kind = ui.class(object)
@@ -158,14 +167,22 @@ function M.new(host)
             end
             if talk == "subtitle" then textsIn(ui, object, out); return true end
             if said and M.OVERHEAD_ELSEWHERE[said] then return true end
+            if said == M.STATUS then
+                local words = {}
+                textsIn(ui, object, words)
+                for _, value in ipairs(words) do statuses[#statuses + 1] = { value = value, owner = owner } end
+                return true
+            end
             if kind:match("ContentPresenter$") then
                 local roll = ui.read(object, "DataContext")
                 local finished = roll and ui.read(roll, "Finished")
                 if finished ~= nil and ui.read(roll, "Successful") ~= nil then
                     if finished ~= true then return true end
+                    -- Its text comes a moment after the roll is finished; until then there is only a
+                    -- name to say (the fighters of a fight, each alone, 2026-12-26).
                     local words = { owner }
                     textsIn(ui, object, words)
-                    if #words > 0 then out[#out + 1] = sentences(words) end
+                    if #words > (owner and 1 or 0) then out[#out + 1] = sentences(words) end
                     return true
                 end
             end
@@ -178,8 +195,8 @@ function M.new(host)
     end
     local function scan(ui)
         local root = host.root()
-        local widgets, texts, unsaid = {}, {}, {}
-        if not root then return texts, unsaid end
+        local widgets, texts, unsaid, statuses = {}, {}, {}, {}
+        if not root then return texts, unsaid, statuses end
         ui.walk(root, function(object)
             if ui.class(object):match("UIWidget$") then
                 local name = ui.text(ui.read(object, "ContextName")) or ui.text(ui.read(object, "Name"))
@@ -195,7 +212,8 @@ function M.new(host)
                 N.optionUnread = true
                 host.log("[notices] the Subtitles option is unreadable; talk overhead is read")
             end
-            overheads(ui, overhead, texts, subtitles ~= false, unsaid)
+            overheads(ui, overhead, texts, subtitles ~= false, unsaid, statuses)
+            statuses.widget = tostring(overhead)
         end
         local dialogue = widgets.Dialogue and ui.read(widgets.Dialogue, "DataContext")
         local body = dialogue and clean(ui.text(path(ui, dialogue,
@@ -250,14 +268,36 @@ function M.new(host)
                 return true
             end, 4000, 48)
         end
-        return texts, unsaid
+        return texts, unsaid, statuses
+    end
+    -- The statuses over the heads: which of them are to be said now.
+    local function dueStatuses(statuses, now)
+        if statuses.widget and statuses.widget ~= N.statusWidget then N.statusWidget, N.statusSince = statuses.widget, now end
+        local here, due = {}, {}
+        for _, s in ipairs(statuses) do
+            local key = (s.owner or "") .. "\1" .. s.value
+            here[key] = true
+            if not N.status[key] then
+                N.status[key] = { value = s.value, owner = s.owner, at = now, told = now - (N.statusSince or now) < M.LOADED }
+            end
+        end
+        for key, s in pairs(N.status) do
+            if not s.told then
+                if host.toldOf and host.toldOf(s.value) then s.told = true
+                elseif now - s.at >= M.LOG_WAIT then s.told = true; due[#due + 1] = s end
+            end
+            if s.told and not here[key] then N.status[key] = nil end
+        end
+        table.sort(due, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.value < b.value end)
+        for i, s in ipairs(due) do due[i] = s.owner and s.owner .. ": " .. s.value or s.value end
+        return due
     end
     function N.tick()
         local now = host.time()
         if now - N.lastScan < M.INTERVAL then return end
         N.lastScan = now
         if not host.available() then N.shown = {}; N.unsaid = {}; return end
-        local ok, texts, unsaid = pcall(scan, host.ui())
+        local ok, texts, unsaid, statuses = pcall(scan, host.ui())
         if not ok then host.log(texts); return end
         -- Each line left unsaid is logged once while it shows, with how it was known as talk.
         for value, how in pairs(unsaid) do
@@ -273,10 +313,12 @@ function M.new(host)
                 for _, said in ipairs(fresh) do
                     if said:find(value, 1, true) then repeated = true; break end
                 end
-                if not N.shown[value] and not repeated then fresh[#fresh + 1] = value end
+                -- An action's name over the head of the one who uses it, right after the log told so.
+                if not N.shown[value] and not repeated and not (host.justLogged and host.justLogged(value)) then fresh[#fresh + 1] = value end
             end
         end
         N.shown = present
+        for _, value in ipairs(dueStatuses(statuses, now)) do fresh[#fresh + 1] = value end
         if #fresh > 0 then host.speak(sentences(fresh), false) end
     end
     return N
@@ -351,6 +393,18 @@ function M.start()
         root = function() return Ext.Graph.GetRoot() end,
         available = function() return Ext.Graph.IsAvailable() end,
         keyboard = function() return Ext.Graph.IsKeyboardMode() end,
+        toldOf = function(value)
+            local ui = _G.WorldUI
+            local combat, clock = ui and ui.combat, ui and ui.combatHost
+            return combat and clock and combat.toldOf and combat.toldOf(value, clock.time()) or false
+        end,
+        justLogged = function(value)
+            local at = _G.Nav and _G.Nav.waypointSaidAt
+            if at and H.time() - at < 5000 and value == H.translate(M.WAYPOINT_BANNER, "Waypoint discovered") then return true end
+            local ui = _G.WorldUI
+            local combat, clock = ui and ui.combat, ui and ui.combatHost
+            return combat and clock and combat.justUsed and combat.fighting and combat.justUsed(value, clock.time()) or false
+        end,
     })
     subscription = Ext.Events.Tick:Subscribe(function() instance.tick() end)
     return true

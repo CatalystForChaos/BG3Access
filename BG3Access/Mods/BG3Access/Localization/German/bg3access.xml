@@ -907,7 +907,7 @@
   <content contentuid="BG3AccessCombatWalkingTo" version="1">Gehe zu [1]</content>
   <content contentuid="BG3AccessCombatMovePartialPlan" version="1">Zu weit, [1]. In diesem Zug [2] des Weges, noch [3]</content>
   <content contentuid="BG3AccessCombatMovingToward" version="1">Unterwegs [1] in Richtung [2], noch [3]</content>
-  <content contentuid="BG3AccessCombatGoal" version="1">das Ziel</content>
+  <content contentuid="BG3AccessCombatGoal" version="2">Ziel</content>
   <content contentuid="BG3AccessCombatGoalLeft" version="1">[1]: noch [2]</content>
   <content contentuid="BG3AccessCombatGoalTurns" version="1">etwa [1] Züge</content>
   <content contentuid="BG3AccessCombatNeeds" version="1">benötigt [1]</content>
@@ -1419,7 +1419,19 @@
   <content contentuid="BG3AccessKeySignRightParen" version="1">runde Klammer zu</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">Sternchen</content>
   <content contentuid="BG3AccessNotEquipped" version="1">nicht ausgerüstet</content>
+  <content contentuid="BG3AccessCombatProvokesAgain" version="1">Provoziert Gelegenheitsangriffe. Dieselbe Taste noch einmal tut es trotzdem</content>
+  <content contentuid="BG3AccessCombatDetailsOnSpace" version="1">nicht verfügbar, die Leertaste liest die Einzelheiten</content>
   <content contentuid="BG3AccessRandomLookNone" version="1">noch keines erstellt</content>
+  <content contentuid="BG3AccessWalkArrived" version="1">Angekommen</content>
+  <content contentuid="BG3AccessAlreadyThere" version="1">schon da</content>
+  <content contentuid="BG3AccessArrivedActsOnIt" version="1">Angekommen; das Ziel ist nah, Enter interagiert damit</content>
+  <content contentuid="BG3AccessRouteFall" version="1">auf dem Weg: ein Sturz, [1] tief</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Bereite Aktion abbrechen</content>
+  <content contentuid="BG3AccessCombatDidNotMove" version="1">Die Figur hat sich nicht bewegt</content>
+  <content contentuid="BG3AccessCombatAimingSelf" version="1">[1], auf Euch selbst. Enter führt es aus</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">Der Cursor steht auf Eurer Figur. Wählt ein Ziel für [1] oder bewegt den Cursor</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] würde Euch selbst treffen. Enter noch einmal führt es dort aus</content>
+  <content contentuid="BG3AccessCombatAttackSpot" version="1">Angriffsposition [1]</content>
   <content contentuid="BG3AccessAdjustEnd" version="1">Ende</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter im Ziffernblock</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>

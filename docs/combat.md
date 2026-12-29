@@ -104,8 +104,10 @@ Per slot, in this order (RTAccess `ActionBarNodes.cs`):
 8. "has levels" for spells that can be cast at higher levels
 9. "key Z"
 
-Space opens the game tooltip in the existing tooltip reader. Enter readies the action; on an
-unavailable slot it speaks the reason. Backspace opens and closes the level rows after a
+Space opens the game tooltip in the existing tooltip reader, titled with the action. Enter readies the
+action; on an unavailable slot it says what the action lacks, or that Space reads the details: some
+reasons ("Range reduced to zero!") stand only in the game's card. The key is said as the player's
+keyboard prints it where the extender knows that (`Lang.keyLabel`; on the Mac from the system). Backspace opens and closes the level rows after a
 spell that can be cast at higher levels.
 
 Toggleable passives stay focused on Enter. The reader uses the game's slot IsActive
@@ -238,7 +240,17 @@ said first, before the hit chance, so a target that cannot be hit is known at th
   Fire Bolt and Wyll's Eldritch Blast on a spider up in its web).
 - Enter after a scanner step uses the action on the selected creature (the world passes it on
   as `interactReview`, what I was until 2026-12-19); Enter after a move of the cursor uses it at
-  the cursor. Backspace cancels targeting and otherwise opens the target's menu.
+  the cursor. Backspace, Delete and Escape cancel targeting (Escape is taken from the game only
+  while an action is readied); otherwise Backspace opens the target's menu.
+- Enter with the cursor still on the character (within `OWN_SPOT`, 1 m) means nobody's own feet:
+  nothing is spent, and what is missing is said. An area action asks for a second Enter first,
+  whatever the setting. Until 2026-12-25 a fire arrow with "100% to hit" just said went into the
+  character's own place.
+- An action on the character itself (the game's Shout spells: Dash, Hide, Disengage) is announced
+  as "Dash, on the character itself. Enter uses it"; Enter and I both use it, wherever the cursor
+  is, without a question. "Aiming Disengage" left the player waiting for a target twice.
+- The game shows a slot as active a moment longer than it is: after a cancel (0.6 s), and while the
+  log has just named the action as used (2 s), it is no new aim (`c.dropped`, `c.justUsed`).
 - An object with hit points that the game lets be targeted (the scanner item's `targetable`:
   `Health` and `CanBeTargeted`, a barrel that opens too) is aimed at like a creature while an
   action is readied, and the game's preview answers for it. Enter with the cursor on a creature
@@ -446,6 +458,11 @@ attack whose way provokes says the game's warning first, since nothing said it b
 A spot too far for this turn has the warning for this turn's part of the way (`c.watchWalk`), at
 the cursor's rest and at the first Delete; until 2026-12-23 it had none.
 
+What no question has said is asked of the game's preview when the walk is ordered (`host.moveTo`,
+2026-12-28): when it warns, nobody moves, and the same key again goes: "Provokes attacks of
+opportunity. The same key again does it anyway". What has been told holds for that spot, from
+where the character stands, until the turn changes (`host.provokeTold`).
+
 A planned walk that would provoke attacks of opportunity says so after the route, queued:
 "provokes attacks of opportunity". The answer is the game's own move preview, the
 `ActiveTask.AoOWarning` behind the "Provokes Attack of Opportunity" line on a sighted player's
@@ -474,7 +491,10 @@ movement allows along the game's own route:
   where the party stops, and its length must fit in the movement left. When it does not, the
   cut steps back 0.5 m at a time. The first version snapped the cut onto ground with the
   cursor's surface check and never moved. A point on a 41 m straight leg floated 1.45 m above
-  the ground under it, the check refused it, and the player heard only "too far". Live after
+  the ground under it, the check refused it, and the player heard only "too far". Since
+  2026-12-25 the floors under the point (`host.heights`) are asked first, nearest first, and the
+  tries go back to the start in ever longer steps, for 0.4 s at most: over a dip of 2.5 m in the
+  Nautiloid's deck every try within 3 m had failed, with 18 m of movement left. Live after
   the fix: the cut at 8.7 m cost 9.1 m by the game's route, so the next one back, 8.6 m, is
   used with 9 m left.
 - Difficult terrain costs double in the game while the route's length is geometric, so a cut
@@ -568,8 +588,20 @@ movement allows along the game's own route:
   the enemy becomes the kept goal. One press walked at once until 2026-12-09, when a press
   meant for a Magic Missile the game had just used up sent Gale 8.5 m toward a spider 38 m
   away by its route. The plan holds for that enemy, turn and spot.
+- Enter, I or Delete on a marker (a quest target, an exit, a place), once the question is
+  answered: `c.walkToward` walks this turn's part of a longer way and says it ("Moving 8.7 m toward Transponder, 20.2 m still to
+  go"), keeps it as the goal, and with half a metre of movement or less left says "Too far, 28.9 m,
+  0.6 m left" and walks nothing. Until 2026-12-25 both were only "Moving", at 0 m too. Enter on a
+  quest target the party sees asks the game to act on its object first (docs/world-navigation.md).
 - The game's own handling of an out-of-range move order was not tried first; the move goes
   through the same controller order as a normal walk.
+- "Moving" is said when the character has moved, not when the click went (`host.moveTo`'s
+  `done`). In one night's fights 53 of 90 orders moved nobody (2026-12-25): the click came 0.1 s
+  after the hover, before the game had worked out the way there, and each further press began that
+  anew. So the click waits up to 1 s for the game's walk preview of that very spot to hold still,
+  a press while an order is on its way begins no other, and after 1.5 s without a step "The
+  character did not move" is said with the game's reason for that spot.
+- Nothing is planned for a character whose turn it is not, and R says that it is not in turn.
 
 ## Keys that answer
 

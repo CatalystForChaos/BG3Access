@@ -323,8 +323,12 @@ déplacé le curseur (W, A, S, D, Ctrl+Virgule et Ctrl+Point), l'objet sous le c
   cible en vue et à 50 m au plus est le clic du jeu lui-même, et le jeu y marche ; pour tout le
   reste, le mod marche jusque-là en suivant l'itinéraire du jeu, même hors de vue, et l'utilise à
   l'arrivée. Si elle est hors de vue à l'arrivée, c'est annoncé et rien n'est utilisé. Sur une
-  quête dans Cibles de quête, Entrée marche vers son objectif actuel ; pour un objectif dans une
-  autre zone, le mod indique vers quel point de passage faire un voyage rapide.
+  quête dans Cibles de quête, Entrée utilise l'objet que désigne son objectif actuel dès que votre
+  groupe le voit, et marche vers lui avant cela ; pour un objectif dans une autre zone, le mod
+  indique vers quel point de passage faire un voyage rapide. En combat, une cible hors de portée de
+  ce tour est approchée aussi loin que le déplacement le permet, et Entrée au tour suivant continue.
+  La fin d'une marche est annoncée : « Arrivée », ou la distance qui reste si le personnage s'est
+  arrêté avant. Une chute qui blesse est annoncée avant le départ.
 - Suppr : seulement y marcher, sans jamais l'utiliser : pour se tenir devant une porte
   sans l'ouvrir, ou à côté de quelqu'un sans lui parler. Après un pas dans le scanner, la marche
   suit l'itinéraire du jeu lui-même, même hors de vue, étape par étape jusqu'à l'arrivée.
@@ -466,8 +470,12 @@ Avec une action préparée (en visée) :
 - Entrée après un pas dans le scanner (Point, Virgule, Page suivante) : utiliser l'action sur la
   créature sélectionnée.
 - Entrée après avoir déplacé le curseur : utiliser l'action à l'emplacement du curseur
-  d'exploration.
-- Retour arrière ou Suppr : annuler l'action.
+  d'exploration. Tant que le curseur est sur votre propre personnage, rien n'est dépensé : le mod
+  dit qu'il manque une cible. Une action de zone demande un deuxième Entrée avant d'être utilisée à
+  l'endroit où vous êtes.
+- Une action sur le personnage lui-même, comme Foncer, s'utilise avec Entrée ou I, où que soit le
+  curseur.
+- Retour arrière, Suppr ou Échap : annuler l'action.
 
 Se déplacer et attaquer :
 
@@ -481,7 +489,11 @@ Se déplacer et attaquer :
   marche vers un endroit dont le chemin et le coût viennent d'être annoncés. Un endroit pas encore
   annoncé, l'objet sélectionné dans le scanner et un ennemi trop loin demandent toujours deux appuis.
 - Suppr sur un endroit accessible y fait marcher. Si l'endroit est trop loin, vous marchez aussi loin que ce tour le permet, et le
-  reste du chemin est gardé pour les tours suivants.
+  reste du chemin est gardé pour les tours suivants. « En mouvement » est dit une fois le personnage
+  parti ; s'il ne part pas, vous l'entendez avec la raison du jeu.
+- Aucun trajet qui provoque des attaques d'opportunité ne commence sans avertissement : s'il n'a pas
+  été dit avec la question, vous l'entendez d'abord et personne ne bouge. La même touche une
+  deuxième fois y va quand même.
 - Entrée sur un ennemi sélectionné dans le scanner, sans rien de préparé : l'attaquer avec l'arme
   principale.
 - Entrée sur un objet qui peut être cassé, sélectionné dans le scanner, sans rien de préparé,
@@ -496,7 +508,7 @@ flèches pour choisir, Entrée pour confirmer ou refuser.
 
 - Espace : finir le tour en combat, ou annuler une fin de tour.
 - F1 à F4, [ et ] : changer de membre du groupe. Le mod dit qui vous contrôlez maintenant.
-- Échap : le menu du jeu.
+- Échap : le menu du jeu. Tant qu'une action est préparée, elle l'annule.
 - Ctrl+M : la carte ; c'est depuis elle que vous faites un voyage rapide vers un point de
   passage.
 - J (Ctrl+J dans un écran) : le journal : quêtes et objectifs.

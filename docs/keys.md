@@ -288,8 +288,11 @@ Ctrl+Period), the object under the cursor, else the ground there.
 - Enter or I: walk there and use it (talk, open, take, attack), as clicking on it. A target in sight
   and within 50 m is the game's own click, and the game walks there; anything else the mod walks
   to along the game's route, even out of sight, and uses on arrival. If it is out of sight when
-  you get there, that is said and nothing is used. On a quest in Quest targets, Enter walks
-  toward its current target; a target in another area says which waypoint to fast travel to.
+  you get there, that is said and nothing is used. On a quest in Quest targets, Enter uses the
+  object its current target stands for once your party sees it, and walks toward it before that;
+  a target in another area says which waypoint to fast travel to. In a fight, a target out of
+  this turn's reach is walked toward as far as the movement goes, and Enter on your next turn
+  goes on.
 - Delete: only walk there, never use it: to stand at a door without opening it, or beside a
   person without talking. After a scanner step the walk follows the game's own route, even out
   of sight, leg by leg until you arrive.
@@ -301,6 +304,8 @@ Ctrl+Period), the object under the cursor, else the ground there.
   with the game's Jump when the game allows it, then walks on. Off, or when the game will not, it
   puts the cursor on the landing and says what to do: Ctrl+Z readies the
   game's Jump, Enter jumps. When a shut door closes the way, it walks to the door.
+  The end of a walk is said: "Arrived", or how far is left when the character stopped before it.
+  A fall that hurts is said before you set off.
 - Passages on the way (a hatch, a stone door, a burrow into another part of the level): when
   the game routes through one, the walk goes through it like a click there, and the route says
   "through a hatch" once you have seen it ("through a passage" before). When the game has no
@@ -414,9 +419,12 @@ With an action readied (aiming):
 - O: full breakdown of the hit chance and damage.
 - Enter or I after a scanner step (Period, Comma, Page Down): use the action on the selected creature.
 - Enter or I after moving the cursor: use the action at the exploration cursor; on a creature or an
-  object that can be targeted under the cursor, on that.
+  object that can be targeted under the cursor, on that. With the cursor still on your own
+  character nothing is used up: you hear that a target is missing. An area action asks for a
+  second Enter before it is used on your own place.
+- An action on the character itself, such as Dash, is used with Enter or I, wherever the cursor is.
 - Shift+Enter: with a spell that takes several targets, cast it with the targets chosen so far.
-- Backspace or Delete: cancel the action.
+- Backspace, Delete or Escape: cancel the action.
 
 Moving and attacking:
 
@@ -430,7 +438,10 @@ Moving and attacking:
   away still take two presses.
 - Delete on a spot you can reach walks there. If the
   spot is too far, you walk as far as this turn allows, and the rest of the way is kept for the
-  next turns.
+  next turns. "Moving" is said once the character has set off; if it does not, you hear that and
+  the game's reason.
+- No way that provokes attacks of opportunity is begun untold: where you have not heard it with
+  the question, you hear it first and nobody moves. The same key again goes anyway.
 - Enter on an enemy selected in the scanner, with nothing readied: attack it with the main
   weapon.
 - Enter on an object that can be broken, selected in the scanner, with nothing readied, in a
@@ -445,7 +456,7 @@ confirm or decline.
 
 - Space: end turn in a fight, or take an ended turn back.
 - F1 to F4, [ and ]: switch party members. The mod says who you now control.
-- Escape: the game menu.
+- Escape: the game menu. While an action is readied, it cancels the action.
 - Ctrl+M: the map; travel to a waypoint from it.
 - J (Ctrl+J inside a screen): the journal: quests and objectives.
 

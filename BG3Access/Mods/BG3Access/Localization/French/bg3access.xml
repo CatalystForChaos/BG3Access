@@ -1419,7 +1419,19 @@
   <content contentuid="BG3AccessKeySignRightParen" version="1">parenthèse fermante</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">astérisque</content>
   <content contentuid="BG3AccessNotEquipped" version="1">non équipé</content>
+  <content contentuid="BG3AccessCombatProvokesAgain" version="1">Provoque des attaques d'opportunité. La même touche encore une fois le fait quand même</content>
+  <content contentuid="BG3AccessCombatDetailsOnSpace" version="1">indisponible, Espace lit les détails</content>
   <content contentuid="BG3AccessRandomLookNone" version="1">aucune créée pour l'instant</content>
+  <content contentuid="BG3AccessWalkArrived" version="1">Arrivée</content>
+  <content contentuid="BG3AccessAlreadyThere" version="1">déjà sur place</content>
+  <content contentuid="BG3AccessArrivedActsOnIt" version="1">Arrivée ; la cible est proche, Entrée agit dessus</content>
+  <content contentuid="BG3AccessRouteFall" version="1">sur le chemin : une chute de [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Annuler l'action préparée</content>
+  <content contentuid="BG3AccessCombatDidNotMove" version="1">Le personnage n'a pas bougé</content>
+  <content contentuid="BG3AccessCombatAimingSelf" version="1">[1], sur le personnage lui-même. Entrée l'utilise</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">Le curseur est sur le personnage. Choisissez une cible pour [1] ou déplacez le curseur</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] toucherait l'endroit où se tient le personnage. Entrée encore une fois l'utilise là</content>
+  <content contentuid="BG3AccessCombatAttackSpot" version="1">position d'attaque [1]</content>
   <content contentuid="BG3AccessAdjustEnd" version="1">fin</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Entrée du pavé numérique</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Échap</content>

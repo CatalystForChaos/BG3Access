@@ -122,6 +122,30 @@ function M.new(ui)
         return TAB[kind] and plain(TAB[kind]) or nil
     end
 
+    local function costName(cost)
+        if cost == "ActionPoint" then return T("CombatCostAction", "action") end
+        if cost == "BonusActionPoint" then return T("CombatCostBonus", "bonus action") end
+        if cost == "ReactionActionPoint" then return T("CombatCostReaction", "reaction") end
+        return nil
+    end
+    -- An item's slot carries no costs (they are on its card alone), so they come from its stats: what
+    -- using it takes, and what of that is not left. "Unavailable, Healing Potion, 4 left" gave neither
+    -- (2026-12-28).
+    local function itemCosts(content)
+        local fight = _G.WorldUI and _G.WorldUI.combatHost
+        local costs = fight and fight.itemCost and fight.itemCost(tostring(read(content, "EntityUUID") or "")) or {}
+        local takes, missing = {}, {}
+        for _, cost in ipairs(costs) do
+            local name = costName(cost.name)
+            if name then
+                takes[#takes + 1] = name
+                local left = fight.resourceLeft and fight.resourceLeft(cost.name, 0)
+                if left and left < cost.amount then missing[#missing + 1] = name end
+            end
+        end
+        return #takes > 0 and table.concat(takes, ", ") or nil,
+            #missing > 0 and F("CombatNeeds", "needs %s", table.concat(missing, ", ")) or nil
+    end
     local function costText(content)
         local cost = enum(read(content, "MainCost"))
         if cost == "Action" or cost == "ActionPoint" then return T("CombatCostAction", "action") end
@@ -144,11 +168,17 @@ function M.new(ui)
         end
         return T("CombatTargetsCreature", "targets a creature")
     end
-    -- What the slot lacks, from its own cost list: Value is what is left, MaxValue the cost.
+    -- What the slot lacks, from its own cost list: MaxValue is the cost. Value is meant to be what
+    -- is left, but the bar's copy is not renewed: after the action was spent every spell still
+    -- showed 1 of 1, so "needs Action" was never said (live 2026-12-25). What is left is therefore
+    -- asked of the character itself, and Value counts only where that cannot be read.
     local function shortfall(content)
         local missing = {}
+        local fight = _G.WorldUI and _G.WorldUI.combatHost
         for _, cost in ipairs(list(content, "CostSummary")) do
             local have, need = tonumber(read(cost, "Value")), tonumber(read(cost, "MaxValue"))
+            local left = fight and fight.resourceLeft and fight.resourceLeft(enum(read(cost, "TypeId")), tonumber(read(cost, "Level")))
+            if left then have = left end
             if have and need and have < need then
                 missing[#missing + 1] = plain(read(cost, "Name")) or enum(read(cost, "TypeId")) or "?"
             end
@@ -179,8 +209,9 @@ function M.new(ui)
     -- spell's PrototypeID (SpellId.Prototype), a passive's PassiveName (Passive; a passive has no
     -- PrototypeID, experiment-results 06.08), an item's uuid (Item). Nil for none of them, which
     -- the server refuses rather than take whatever sits in the slot (review of #5, 2026-12-19).
-    local function actionId(content)
-        local id = read(content, "PrototypeID") or read(content, "PassiveName") or read(content, "EntityUUID")
+    -- An item has neither of the first two: asked of it, each is a miss on every scan.
+    local function actionId(content, item)
+        local id = not item and (read(content, "PrototypeID") or read(content, "PassiveName")) or read(content, "EntityUUID")
         return id ~= nil and tostring(id) ~= "" and tostring(id) or nil
     end
     -- DataTemplates.xaml draws ActiveSlotIndicatorPassive from the slot, not the
@@ -197,8 +228,12 @@ function M.new(ui)
         local usable = read(slot, "CanUse") == true
         if not usable then parts[#parts + 1] = T("CombatUnavailable", "unavailable") end
         parts[#parts + 1] = plain(read(content, "Name")) or T("CombatAction", "action")
-        if not usable then parts[#parts + 1] = not item and shortfall(content) or nil end
+        local takes, missing
+        if item then takes, missing = itemCosts(content) else missing = not usable and shortfall(content) or nil end
+        if not usable then parts[#parts + 1] = missing end
         if item then
+            -- What is missing names what it takes already.
+            if usable or not missing then parts[#parts + 1] = takes end
             local count = tonumber(read(content, "Count"))
             if count and count > 1 then parts[#parts + 1] = F("CombatQuantity", "%s left", count) end
         else
@@ -483,7 +518,8 @@ function M.new(ui)
             -- A goes to the game here; the host learns what it readies (CombatHost.armed).
             local function pointedAt()
                 local host = content and _G.WorldUI and _G.WorldUI.combatHost
-                if host then host.radialPointed(tostring(read(content, "PrototypeID") or ""), plain(read(content, "Name"))) end
+                local item = enum(read(slot, "SlotType")) == "Item"
+                if host then host.radialPointed(not item and tostring(read(content, "PrototypeID") or "") or "", plain(read(content, "Name"))) end
             end
             if row then
                 snapshot.entries[#snapshot.entries + 1], bindings[row.key] = row, binding
@@ -771,6 +807,14 @@ function M.new(ui)
             if control then binding.tooltipControl = control end
             return binding
         end
+        -- The card's title is the action, not the key drawn over its slot ("STRG + Z. Springen",
+        -- live 2026-12-25).
+        local function slotName(name)
+            return function(object)
+                local at = read(object, "Name") -- the card hangs on the Grid "Slot" around the border (live)
+                return (at == "contentContainer" or at == "Slot") and name or nil
+            end
+        end
         -- An action's own card is the LSTooltip on its slot's contentContainer border
         -- (HotBar.xaml HotBarTemplate), bound to that slot. Found on Space only: the bar
         -- holds dozens of slots and the scan is not worth doing on every tick.
@@ -874,7 +918,7 @@ function M.new(ui)
             custom = custom or read(pcp, "CustomHotBar")
             for _, slot in ipairs(custom and list(custom, "SlotList") or {}) do
                 local content, hotKey = read(slot, "Content"), keyName(plain(read(slot, "HotKey")))
-                local id = content and actionId(content)
+                local id = content and actionId(content, enum(read(slot, "SlotType")) == "Item")
                 if id and id ~= "" and hotKey and not numberKeys[id] then numberKeys[id] = hotKey end
             end
         end
@@ -907,7 +951,7 @@ function M.new(ui)
                     any = true
                     local item = enum(read(slot, "SlotType")) == "Item"
                     local label, usable = slotLabel(slot, content, item)
-                    local id = actionId(content) or (b .. "/" .. s)
+                    local id = actionId(content, item) or (b .. "/" .. s)
                     if kind ~= "CustomHotBar" and numberKeys[id] then
                         label = label .. ", " .. F("CombatKey", "key %s", numberKeys[id])
                     end
@@ -920,10 +964,11 @@ function M.new(ui)
                     local key = add({ key = "slot/" .. kind .. "/" .. id, label = label, stop = "actions", region = region,
                         value = passiveValue(slot),
                         activate = true, secondary = #upcasts > 1 or nil, assignKey = barIndex ~= nil or nil },
-                        { slot = slot, usable = usable, findTooltip = slotTooltip(slot), description = description(content),
+                        { slot = slot, usable = usable, item = item, findTooltip = slotTooltip(slot),
+                          tooltipLabel = slotName(plain(read(content, "Name"))), description = description(content),
                           hotbar = barIndex and { bar = barIndex, slot = tonumber(read(slot, "SlotIndex")),
                               character = read(character, "EntityUUID") and tostring(read(character, "EntityUUID")) or nil,
-                              action = actionId(content),
+                              action = actionId(content, item),
                               name = plain(read(content, "Name")) or label:match("^[^,]+") } })
                     snapshot.initialKey = snapshot.initialKey or key
                     if #upcasts > 1 and M.expanded[key] then
@@ -1141,8 +1186,13 @@ function M.new(ui)
         end
         if not binding.slot then return false end
         if not binding.usable then
-            -- Enter on an unavailable action says why instead (its label already does).
-            ui.speak(T("CombatUnavailable", "unavailable"))
+            -- Enter on an unavailable action says why: what it lacks, as its label does, or where
+            -- the game keeps the reason. A jump that lacks nothing is greyed out too, and only its
+            -- card says "Range reduced to zero!" (live 2026-12-25); the model has no such property.
+            local lacks = binding.findTooltip and not binding.item and shortfall(read(binding.slot, "Content"))
+            ui.speak(lacks and T("CombatUnavailable", "unavailable") .. ", " .. lacks
+                or binding.findTooltip and T("CombatDetailsOnSpace", "unavailable, Space reads the details")
+                or T("CombatUnavailable", "unavailable"))
             return true
         end
         local command = read(binding.model, "UseSlotCommand")
@@ -1158,7 +1208,7 @@ function M.new(ui)
         -- still open when a variant is pressed, and taking it for one kept the bar open on every
         -- variant and put the cursor back on the first instead of aiming.
         local content = ok and read(binding.slot, "Content")
-        local variantCount = content and #list(content, "SpellVariants") or 0
+        local variantCount = content and not binding.item and #list(content, "SpellVariants") or 0
         if ok and variantCount > 0 then
             if ui.trace then
                 ui.trace(string.format("variants %s: %d listed", tostring(plain(read(content, "Name"))), variantCount))
@@ -1174,7 +1224,10 @@ function M.new(ui)
             local content = read(binding.slot, "Content")
             local combat = _G.WorldUI and _G.WorldUI.combat
             if content and combat and combat.chose then
-                combat.chose(tostring(read(content, "PrototypeID") or ""), plain(read(content, "Name")), read(content, "SpellSlotLevel"))
+                -- An item has neither field; the game shows it readied by itself (h.armed).
+                if not binding.item then
+                    combat.chose(tostring(read(content, "PrototypeID") or ""), plain(read(content, "Name")), read(content, "SpellSlotLevel"))
+                end
             end
         end
         return ok

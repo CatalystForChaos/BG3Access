@@ -524,9 +524,8 @@ function M.new(host)
             tostring(c.armed and c.armed.key), string.format("%.1f/%.1f/%.1f", off.point[1], off.point[2], off.point[3]) }, "|")
         if c.approach == key then
             c.approach = nil
-            local ok, text = c.movePart(ctx, route, left, name)
-            if ok then c.keepGoal(ctx, off.point, name) end
-            say(text); return true
+            if c.movePart(ctx, route, left, name, nil, function() c.approach = key end) then c.keepGoal(ctx, off.point, name) end
+            return true
         end
         local point, budget = c.partialPoint(route, ctx, left)
         if not point then return false end
@@ -553,10 +552,11 @@ function M.new(host)
             left and string.format("%.1f", left) or "-", tostring(c.armed and c.armed.key) }, "|")
     end
     -- True when the press goes ahead. what names the act and its target; text gives what is said.
-    -- must: asked with the setting off too, for what was not said before (the game's warning).
+    -- must: asked with the setting off and out of a fight too, for what was not said before (the
+    -- game's warning) or what nobody means by accident (an area on the character's own place).
     -- later: the words "press again" are left to c.watchWalk, which says them after the warning.
     function c.confirm(what, text, must, later)
-        if not c.fighting or not (must or c.asks and c.asks()) then return true end
+        if not must and not (c.fighting and c.asks and c.asks()) then return true end
         local key = what .. "|" .. situation()
         if c.asked == key then c.asked = nil; return true end
         c.asked = key
@@ -672,6 +672,11 @@ function M.new(host)
             position = item.position and { item.position[1], item.position[2], item.position[3] } }
         return true
     end
+    -- Said before a walk that draws attacks of opportunity, instead of beginning it, when no question
+    -- or plan has told of them before (host.moveTo asks the game's preview for each walk).
+    local function provokesText()
+        return T("CombatProvokesAgain", "Provokes attacks of opportunity. The same key again does it anyway")
+    end
     local function attackNow(pending, ready)
         -- On an object the game may offer no attack under the hover, only its use; a click then
         -- would be that use, not the attack asked for.
@@ -747,9 +752,10 @@ function M.new(host)
                 return
             end
             c.approach = nil
-            local ok, text = c.movePart(ctx, route, left, pending.name)
-            if ok then c.keepGoal(ctx, pending.position, pending.name, pending.entity) end
-            say(text); return
+            if c.movePart(ctx, route, left, pending.name, nil, function() c.approach = key end) then
+                c.keepGoal(ctx, pending.position, pending.name, pending.entity)
+            end
+            return
         end
         -- The click on the enemy with nothing readied: the game's default attack, walking into
         -- reach within the movement as it does for a sighted player.
@@ -796,12 +802,18 @@ function M.new(host)
         end
         return { last[1], last[2], last[3] }
     end
-    -- Where this turn's movement ends on the way, or nil when it ends nowhere useful.
+    -- Where this turn's movement ends on the way, or nil when it ends nowhere useful. The tries go
+    -- back from the farthest point, by half metres and then in longer steps: until 2026-12-25 they
+    -- ended after 3 m, and over a dip of the Nautiloid's deck, longer than that, a far goal was
+    -- refused with 18 m of movement left. Each try is a route search, so they end after TRY_FOR s.
+    local BACK = { 0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6.5, 8, 10, 12, 15, 18, 22, 27 }
+    local TRY_FOR = 0.4
     local function partialPoint(route, ctx, left)
         if not left or not route.nodes or not ctx.from or not ctx.ground then return nil end
-        for k = 0, 6 do
-            local budget = left - MARGIN - k * 0.5
-            if budget < 0.5 then return nil end
+        local began = host.time()
+        for _, back in ipairs(BACK) do
+            local budget = left - MARGIN - back
+            if budget < 0.5 or host.time() - began > TRY_FOR then return nil end
             -- ctx.ground answers with the game's own route there and its length, which must
             -- still fit in what is left.
             local point, cost = ctx.ground(along(route.nodes, ctx.from, budget, route.marks))
@@ -825,18 +837,75 @@ function M.new(host)
         end
         return text
     end
-    -- Walks to the end of this turn's movement on the way to a goal; returns what to say.
-    local function movePart(ctx, route, left, name)
+    -- Why a walk that was ordered never began: said instead of it (host.moveTo). provokes: it draws
+    -- attacks of opportunity, and waits for the same key once more.
+    function c.notMoving(why, provokes)
+        -- The plan the second Delete was meant for stands, so the third walks.
+        if provokes then c.plan = c.planWalked; return provokesText() end
+        why = type(why) == "string" and why:gsub("[%s%.!]+$", "") or ""
+        local still = T("CombatDidNotMove", "The character did not move")
+        return why ~= "" and still .. ": " .. why or still
+    end
+    -- Orders a walk and says text once the character has begun it, or why it has not. A click the
+    -- game takes is no walk yet: in one night 53 of 90 orders moved nobody, and "Moving" was said
+    -- each time (2026-12-25). Returns whether the order went out.
+    -- again: puts back what the same key needs to walk after a warning.
+    local function walkSaying(ctx, point, text, again)
+        local sent = ctx.walkTo(point, function(started, why, provokes)
+            say(started and text or c.notMoving(why, provokes))
+            if provokes and again then again() end
+            local at = started and host.position and host.position()
+            c.moving = at and { to = { point[1], point[2], point[3] }, last = at, still = host.time() } or nil
+        end)
+        if not sent then say(c.walkRefused()) end
+        return sent and true or false
+    end
+    -- Walks to the end of this turn's movement on the way to a goal and says so; returns whether
+    -- the order went out.
+    -- beyond: how far the goal is from the route's own end, when that is only part of the way.
+    local function movePart(ctx, route, left, name, beyond, again)
         local point, budget = partialPoint(route, ctx, left)
         if not point or not ctx.walkTo then
-            return false, F("CombatMoveTooFar", "Too far, %s, %s left", metres(route.cost), metres(left or 0))
+            say(F("CombatMoveTooFar", "Too far, %s, %s left", metres(route.cost + (beyond or 0)), metres(left or 0)))
+            return false
         end
-        if not ctx.walkTo(point) then return false, c.walkRefused() end
-        return true, F("CombatMovingToward", "Moving %s toward %s, %s still to go", metres(budget),
-            name or T("CombatGoal", "the goal"), metres(math.max(0, route.cost - budget)))
+        return walkSaying(ctx, point, F("CombatMovingToward", "Moving %s toward %s, %s still to go", metres(budget),
+            name or T("CombatGoal", "the goal"), metres(math.max(0, route.cost - budget) + (beyond or 0))), again)
+    end
+    -- A walk of the fight's own that ends on the way says so: an attack of opportunity ended one of
+    -- 17.8 m after 10.2 m, and the player went on from where nobody had told them they stood
+    -- (2026-12-26). The game stops for the attack itself too, so it must stand still for MOVE_STILL s.
+    local MOVE_STILL, MOVE_SHORT = 3, 1.5
+    local function followMove(now)
+        local m, s = c.moving, c.state
+        if not m then return end
+        if not s or not s.inCombat or not s.myTurn then c.moving = nil; return end
+        local at = host.position and host.position()
+        if not at then return end
+        if gap(at, m.last) > 0.15 then m.last, m.still = at, now; return end
+        if now - m.still < MOVE_STILL then return end
+        c.moving = nil
+        local short = gap(at, m.to)
+        if short > MOVE_SHORT then say(F("WalkStoppedShort", "The walk stopped, %s to go", metres(short)), false) end
     end
     -- Through fields: the attack, above, is declared before these.
     c.movePart, c.keepGoal, c.partialPoint = movePart, keepGoal, partialPoint
+    -- A walk toward a marker in a fight (a11y-world's walk: I or Delete on a quest target, an
+    -- exit, a place). True when it was handled here: not our turn, no movement left for it, or
+    -- further than this turn reaches, which is walked as far as the movement goes and kept as
+    -- the goal. False leaves a way within reach to the world's own order.
+    function c.walkToward(ctx, route, name, goal, beyond)
+        if not c.fighting or not route or not route.reached then return false end
+        if notMyTurn() then return true end
+        local s = c.state
+        local left = s and s.resources and s.resources.movement
+        if not left or route.cost <= left + 0.05 then return false end
+        if left <= 0.5 then
+            say(F("CombatMoveTooFar", "Too far, %s, %s left", metres(route.cost + (beyond or 0)), metres(left))); return true
+        end
+        if movePart(ctx, route, left, name, beyond) and goal then keepGoal(ctx, goal, name) end
+        return true
+    end
 
     -- The planned spot (Rogue Trader Access's "desired position"; docs/combat.md, "Targeting"):
     -- where the cursor came to rest in a fight with nothing readied (the pad's stick, W, A, S, D)
@@ -917,13 +986,14 @@ function M.new(host)
     -- way, or the way to a thing Enter would use. Its warning is said like a planned spot's (tick);
     -- too far for this turn, nothing said that the first steps provoke (2026-12-23).
     -- asking: a question stands (c.confirm, later), and "press again" ends it, after the warning.
-    function c.watchWalk(point, asking)
+    -- target: the thing at the end of the way, which the order that follows may name instead.
+    function c.watchWalk(point, asking, target)
         if c.armed or not host.previewWalk or type(point) ~= "table" then
             if asking then say(T("CombatPressAgain", "press again to confirm"), false) end
             return
         end
         host.previewWalk(point)
-        c.walk = { at = host.time(), point = { point[1], point[2], point[3] }, passing = true, asking = asking }
+        c.walk = { at = host.time(), point = { point[1], point[2], point[3] }, passing = true, asking = asking, target = target }
     end
     function c.planSpot(point)
         if type(point) ~= "table" then c.spot = nil; dropWalk(); return end
@@ -1021,7 +1091,11 @@ function M.new(host)
         -- 2026-12-05).
         if a.firing then
             local how = a.firing.walk and F("RouteLength", "route %s", metres(a.firing.walk)) or metres(a.firing.distance)
-            text = join({ F("CombatFiringSpot", "firing spot %s", how), rise(a.firing.rise), text })
+            -- A blow is struck there, not shot (the game's own spell names begin with their kind).
+            local spell = c.armed and tostring(c.armed.spell or "") or ""
+            local spot = (spell:find("^Target_") or spell:find("^Rush_")) and F("CombatAttackSpot", "attacks from %s", how)
+                or F("CombatFiringSpot", "firing spot %s", how)
+            text = join({ spot, rise(a.firing.rise), text })
         end
         return join({ text, areaPart(areaAnswer) })
     end
@@ -1152,17 +1226,21 @@ function M.new(host)
     local function planMove(ctx)
         local s = c.state
         if not s or not s.inCombat or not ctx or not ctx.cursor or not ctx.route then return false end
+        -- A plan for a character whose turn it is not could never be walked: "Reachable, costs ..."
+        -- and "Moving" cost the player twelve minutes over Lae'zel, chosen with F2 (2026-12-25).
+        if notMyTurn() then c.plan, c.partial = nil, nil; return true end
         -- The plan is for where the character stands, this turn and this movement too: after an
         -- attack that moved it, the cost said no longer held (review of #17, 2026-12-22).
         local key = string.format("%.1f/%.1f/%.1f|", ctx.cursor[1], ctx.cursor[2], ctx.cursor[3]) .. situation()
         if c.plan == key then
-            c.plan = nil
+            c.plan, c.planWalked = nil, key
             -- The second press on a point beyond reach walks this turn's part of the way.
             local part = c.partial; c.partial = nil
             if part then
-                if ctx.walkTo and ctx.walkTo(part.point) then
-                    say(F("CombatMovingToward", "Moving %s toward %s, %s still to go", metres(part.budget),
-                        part.name or T("CombatGoal", "the goal"), metres(part.rest)))
+                if ctx.walkTo then
+                    walkSaying(ctx, part.point, F("CombatMovingToward", "Moving %s toward %s, %s still to go",
+                        metres(part.budget), part.name or T("CombatGoal", "the goal"), metres(part.rest)),
+                        function() c.partial = part end)
                 end
                 return true
             end
@@ -1171,6 +1249,7 @@ function M.new(host)
         c.partial = nil
         local route = ctx.route()
         if not route or not route.reached then c.plan = nil; say(T("NoPathToCursor", "No path to cursor")); return true end
+        if route.here then c.plan = nil; say(T("AlreadyThere", "already there")); return true end
         local left = s.resources and s.resources.movement
         local text
         -- With the confirmation off, a spot the cursor came to rest on had its path and cost said
@@ -1182,11 +1261,13 @@ function M.new(host)
             local point, budget = partialPoint(route, ctx, left)
             if point and now then
                 c.plan = nil
-                keepGoal(ctx, ctx.cursor, ctx.name)
-                if ctx.walkTo and ctx.walkTo(point) then
-                    say(F("CombatMovingToward", "Moving %s toward %s, %s still to go", metres(budget),
-                        ctx.name or T("CombatGoal", "the goal"), metres(math.max(0, route.cost - budget))))
-                else say(c.walkRefused()) end
+                local rest = math.max(0, route.cost - budget)
+                local toward = F("CombatMovingToward", "Moving %s toward %s, %s still to go", metres(budget),
+                    ctx.name or T("CombatGoal", "the goal"), metres(rest))
+                if ctx.walkTo and walkSaying(ctx, point, toward, function()
+                    c.plan = key
+                    c.partial = { point = point, budget = budget, rest = rest, name = ctx.name }
+                end) then keepGoal(ctx, ctx.cursor, ctx.name) end
                 return true
             elseif point then
                 c.plan = key
@@ -1218,7 +1299,9 @@ function M.new(host)
         if not s or not s.actor then say(T("CombatNoCharacter", "No character")); return end
         -- Down, its state is the game's own status among the conditions, said once (2026-12-10).
         local hp = s.actor.health and s.actor.health.hp
-        local parts = { s.actor.name, endedText(s.actor), hp and hp > 0 and healthText(s.actor.health) or nil }
+        local ended = endedText(s.actor)
+        local parts = { s.actor.name, ended, hp and hp > 0 and healthText(s.actor.health) or nil }
+        if s.inCombat and not s.myTurn and not ended then parts[#parts + 1] = T("CombatNotYourTurn", "Not your turn") end
         if s.inCombat then parts[#parts + 1] = resources(s) end
         for _, condition in ipairs(s.actor.conditions or {}) do parts[#parts + 1] = condition end
         -- A shared turn: after the selected character, the others who can act now with what
@@ -1293,22 +1376,33 @@ function M.new(host)
     end
 
     -- The click at a point, and what is said once it went: the use, or why the host could not
-    -- make it. watch: called first on a click that went, to follow it (watchWalkFirst).
-    local function clickAt(point, watch)
+    -- make it. watch: called first on a click that went, to follow it (watchWalkFirst). text: what
+    -- the use is called, when not by the cursor.
+    local function clickAt(point, watch, text)
         local name = c.armed.name
         c.pointAnswer = nil
         local function clicked(ok, reason)
             if ok then orderGiven() end
             if ok and watch then watch() end
-            say(ok and F("CombatUsingAtCursor", "%s at the cursor", name) or reason or T("CombatActionRefused", "The game refused the action"))
+            say(ok and (text or F("CombatUsingAtCursor", "%s at the cursor", name)) or reason or T("CombatActionRefused", "The game refused the action"))
         end
         local ok, reason = host.useAt(point, clicked)
         if not ok then clicked(false, reason) end
     end
-    -- The question before a use at a point in a fight (c.confirm).
+    -- How near a point counts as the character's own place.
+    local OWN_SPOT = 1
+    local function onOwnSpot(point, from)
+        local at = from or host.position and host.position()
+        return at ~= nil and gap(point, at) <= OWN_SPOT
+    end
+    -- The question before a use at a point in a fight (c.confirm). An area on the character's own
+    -- place can be meant, so it is asked about whatever the setting.
     local function confirmAt(point)
-        return c.confirm(string.format("at %.1f/%.1f/%.1f", point[1], point[2], point[3]),
-            function() return F("CombatUsingAtCursor", "%s at the cursor", c.armed.name) end)
+        local own = not c.destination and not c.thrown and onOwnSpot(point) and host.areaKind ~= nil and host.areaKind(c.armed.spell) == "area"
+        return c.confirm(string.format("at %.1f/%.1f/%.1f", point[1], point[2], point[3]), function()
+            return own and F("CombatOnOwnSpot", "%s would hit the character's own place. Enter again uses it there", c.armed.name)
+                or F("CombatUsingAtCursor", "%s at the cursor", c.armed.name)
+        end, own, own)
     end
     -- Enter at a point (a Jump, a ground action, an area), decided on the game's answer there
     -- as I decides on a creature's (useTarget). match: the game's preview was for the point and
@@ -1342,6 +1436,11 @@ function M.new(host)
         end)
     end
 
+    -- The game aims such an action at nothing but the character itself (Dash, Hide, Disengage).
+    -- A choice from the action bar comes without the kind; the game's own names begin with it.
+    function c.onSelf(armed)
+        return armed ~= nil and (armed.targeting == "Shout" or tostring(armed.spell or ""):find("^Shout_") ~= nil)
+    end
     -- Returns true when the key was handled here (the world then does nothing more).
     function c.action(id, ctx)
         -- Enter and Delete each take back what the other's first press said, so the second press
@@ -1350,6 +1449,7 @@ function M.new(host)
         if id ~= "interactReview" and id ~= "interactCursor" then c.asked = nil
         else c.plan = nil; c.partial = nil end
         if id == "move" then c.approach = nil end
+        if id == "interactReview" or id == "interactCursor" or id == "move" then c.moving = nil end
         if id == "combatThreat" then threat(); return true end
         if id == "combatStatus" then status(); return true end
         if id == "combatOrder" then order(); return true end
@@ -1372,6 +1472,15 @@ function M.new(host)
         end
         if id == "castNow" then castNow(); return true end
         if c.armed then
+            -- An action on the character itself needs no target, wherever the cursor is, and no question:
+            -- readying it has said what Enter does.
+            if c.onSelf(c.armed) and (id == "interactReview" or id == "interactCursor") then
+                if notMyTurn() then return true end
+                clickAt(ctx and ctx.from or host.position and host.position() or ctx and ctx.cursor, c.armed.chosen and function()
+                    watchWalkFirst(nil, "self", T("InteractionNothingHappened", "Nothing happened"))
+                end or nil, c.armed.name)
+                return true
+            end
             if id == "interactReview" then useOnAim(ctx); return true end
             if id == "interactCursor" then
                 if not ctx or not ctx.cursor then return false end
@@ -1392,6 +1501,13 @@ function M.new(host)
                     c.review(under)
                     if c.pending then c.pending.use = under; c.pending.useCtx = ctx end
                     return true
+                end
+                -- The cursor still rests on the character: nobody means the ground under its own feet.
+                -- Without a target the action is not spent. Until 2026-12-25 a fire arrow with "100% to
+                -- hit" on an imp went into the character's own feet. An area can be meant there
+                -- (confirmAt asks), and a jump has the game's own answer for the spot.
+                if onOwnSpot(ctx.cursor, ctx.from) and not c.aimsAtGround() and not (host.areaKind and host.areaKind(c.armed.spell)) then
+                    say(F("CombatCursorOnSelf", "The cursor is on the character. Choose a target for %s, or move the cursor", c.armed.name)); return true
                 end
                 -- A place the game refuses for the second step is not clicked and called used:
                 -- "Scroll of Revivify at the cursor" was said twice over "Target is blocked!"
@@ -1436,8 +1552,8 @@ function M.new(host)
                 q.use, q.zone, q.key = true, zone, c.armed.key
                 return true
             end
-            if id == "menuReview" or id == "move" then
-                -- A right click cancels targeting before it can open a menu.
+            if id == "menuReview" or id == "move" or id == "cancelAim" then
+                -- A right click cancels targeting before it can open a menu, and so does Escape.
                 -- The game drops the readied slot a moment after its cancel command; until it
                 -- has, the slot is not read as readied anew (tick).
                 c.cancelled = { key = c.armed.key, at = host.time() }
@@ -1446,9 +1562,10 @@ function M.new(host)
             end
             return false
         end
+        if id == "cancelAim" then return true end
         if id == "interactReview" then return attack(ctx) end
         if id == "move" then return planMove(ctx) end
-        if id ~= "move" then c.plan = nil; c.partial = nil end
+        if id ~= "move" then c.plan = nil; c.partial = nil; c.planWalked = nil end
         return false
     end
 
@@ -1463,6 +1580,7 @@ function M.new(host)
         local key = s.inCombat and table.concat(s.acting or {}, "|") or nil
         if key == c.turnKey then return end
         c.turnKey = key
+        if host.provokeTold then host.provokeTold(nil) end
         if not key or key == "" then return end
         c.turnSaidAt = host.time()
         -- A downed one is named with the game's word for it (DOWNED: "Downed", "Sterbend").
@@ -1604,6 +1722,14 @@ function M.new(host)
     -- game's warning of a trap is such a remark, shown as text only), a party member spotted
     -- while sneaking, harmful statuses, falling and death. Damage itself is said from health (flushHarm); its first line naming an
     -- attacker (one that does not begin with a party member's name) gives the source.
+    -- A line of the log said, and kept for a moment as told (c.toldOf).
+    local TOLD_FOR = 2
+    local function remember(line, now)
+        local told = { { at = now, line = line } }
+        for _, entry in ipairs(c.told or {}) do if now - entry.at <= TOLD_FOR then told[#told + 1] = entry end end
+        c.told = told
+    end
+    local function tell(line, now) say(line, false); remember(line, now) end
     local function quietLog(now, fresh, kinds)
         local worldActive = not host.worldActive or host.worldActive()
         c.statusSaid = c.statusSaid or {}
@@ -1619,19 +1745,19 @@ function M.new(host)
             local outcome = kind:find("HitDamaged", 1, true) or kind:find("HitFailed", 1, true)
                 or kind:find("HitResisted", 1, true) or kind:find("HitNullDamage", 1, true)
             if outcome and c.partyAction and now - c.partyAction <= PARTY_ACTION and not mentionsParty(line) then
-                say(line, false)
+                tell(line, now)
             elseif kind:find("RollFinished", 1, true) then
                 if worldActive and mentionsParty(line) then
                     c.rollAt = now
-                    say(line, false)
+                    tell(line, now)
                     if host.danger and host.danger(now) then say(T("HarmWalkStopped", "Walk stopped"), false) end
                 end
             elseif kind:find("XpGained", 1, true) then
-                say(line, false)
+                tell(line, now)
             elseif kind:find("StealthSpotted", 1, true) then
-                if mentionsParty(line) then say(line, false) end
+                if mentionsParty(line) then tell(line, now) end
             elseif kind:find("AutomaticDialog", 1, true) then
-                if worldActive and now - (c.rollAt or -math.huge) <= REMARK_AFTER_ROLL then say(line, false) end
+                if worldActive and now - (c.rollAt or -math.huge) <= REMARK_AFTER_ROLL then tell(line, now) end
             elseif kind:find("HitDamaged", 1, true) then
                 if mentionsParty(line) and not startsWithParty(line) then
                     if c.harm then c.harm.sourceLine = c.harm.sourceLine or line
@@ -1641,12 +1767,13 @@ function M.new(host)
                 -- A heal on one of the party, in the game's own words with the amount ("lenar
                 -- healed Astarion by 12 hit points"): it went unsaid out of a fight (2026-12-09),
                 -- where health is watched for losses only.
-                if mentionsParty(line) then say(line, false) end
+                if mentionsParty(line) then tell(line, now) end
             elseif kind:find("StatusAdded", 1, true) or kind:find("KilledDefender", 1, true) or kind:find("EntityDied", 1, true) then
                 if mentionsParty(line) and now - (c.statusSaid[line] or -math.huge) >= STATUS_AGAIN then
                     c.statusSaid[line] = now
-                    if c.harm then c.harm.statuses = c.harm.statuses or {}; table.insert(c.harm.statuses, line)
-                    else say(line, false) end
+                    -- Said with the harm it belongs to (flushHarm).
+                    if c.harm then c.harm.statuses = c.harm.statuses or {}; table.insert(c.harm.statuses, line); remember(line, now)
+                    else tell(line, now) end
                 end
             end
         end
@@ -1713,6 +1840,34 @@ function M.new(host)
         end
     end
 
+    -- Whether the log has just named this action and the player has not chosen it again since: the
+    -- slot the game still shows is then the one being used, nothing to aim.
+    local USED_FOR = 2
+    function c.justUsed(name, now)
+        local l = c.logged
+        if not l or type(name) ~= "string" or name == "" or now - l.at > USED_FOR or (c.choseAt or -math.huge) > l.at then return false end
+        for _, line in ipairs(l.lines) do if line:find(name, 1, true) then return true end end
+        return false
+    end
+    -- "Myrana used Dash." and then "Myrana gained the condition: Dash.": the second says nothing
+    -- new. A line that ends in ": <name>." is left out when a line of the same creature has just
+    -- named the same thing. By the shape of the lines, which is the same in every language.
+    local ECHO_FOR = 2
+    function c.withoutEcho(fresh, kinds, now)
+        local lines, kept = {}, {}
+        local function said(who, what)
+            local function names(line) return line:sub(1, #who) == who and line:find(what, 1, true) and not line:find(": ", 1, true) end
+            for _, line in ipairs(lines) do if names(line) then return true end end
+            local l = c.logged
+            if l and now - l.at <= ECHO_FOR then for _, line in ipairs(l.lines) do if names(line) then return true end end end
+            return false
+        end
+        for i, line in ipairs(fresh) do
+            local who, what = line:match("^(%S+ ).*: ([^:]+)%.$")
+            if not (who and said(who, what)) then lines[#lines + 1] = line; kept[#lines] = kinds[i] end
+        end
+        return lines, kept
+    end
     -- Outside a fight the log is only followed, so a fight starts with nothing old to read.
     local function readLog(speaking, now)
         local count, fresh, kinds = host.logSince(c.logSeen)
@@ -1726,9 +1881,19 @@ function M.new(host)
         -- the whole log after a load.
         if #fresh == 0 then return end
         fresh, kinds = collapseXp(fresh, kinds)
+        fresh, kinds = c.withoutEcho(fresh, kinds, now)
+        c.logged = { at = now, lines = fresh }
         if speaking then
-            for _, line in ipairs(fresh) do say(line, false) end
+            for _, line in ipairs(fresh) do tell(line, now) end
         else quietLog(now, fresh, kinds) end
+    end
+    -- Whether a line of the log said in the last TOLD_FOR s names it: what the game writes over a head
+    -- as well (a11y-notices: a status gained or lost, by its name alone).
+    function c.toldOf(name, now)
+        for _, entry in ipairs(c.told or {}) do
+            if now - entry.at <= TOLD_FOR and entry.line:find(name, 1, true) then return true end
+        end
+        return false
     end
 
     local CHOSEN_FOR = 60
@@ -1787,7 +1952,7 @@ function M.new(host)
         local polled = now - c.lastPoll >= POLL
         if polled then
             c.lastPoll = now
-            local s = host.state()
+            local s, logRead = host.state(), false
             if s then
                 local was = c.fighting
                 c.state, c.fighting = s, s.inCombat == true
@@ -1796,6 +1961,9 @@ function M.new(host)
                     c.turnKey = nil; c.plan = nil; c.partial = nil; c.goal = nil
                     say(T("CombatEnds", "Combat over"), false)
                 end
+                -- The log first: it tells what came before the turn that now begins. "Combat round 8"
+                -- was said after the first turn of that round (2026-12-25).
+                if was and s.inCombat then readLog(true, now); logRead = true end
                 announceTurn(s, now)
                 -- What the end-turn button shows: requested (Y, Space), or taken back while the
                 -- turn is still ours. Its end is the next turn's announcement, not a cancel. The
@@ -1823,8 +1991,9 @@ function M.new(host)
                 end
             end
             if c.fighting then c.harm = nil end
-            if s then readLog(s.inCombat, now) end
+            if s and not logRead then readLog(s.inCombat, now) end
             if not c.fighting then flushHarm(now) end
+            followMove(now)
             local armed = host.armed()
             -- An action just cancelled still shows as readied for a moment: "Action cancelled"
             -- was followed by "Aiming Healing Word" 17 ms later (heard 2026-12-15).
@@ -1849,6 +2018,10 @@ function M.new(host)
             end
             local before = c.armed
             if armed and not before and c.hoverUntil and now < c.hoverUntil then armed = nil end
+            -- The game keeps the slot for a moment longer than the action: "Aiming Healing Potion" while
+            -- Lae'zel drank it (2026-12-25). So one the combat log has just named as used waits until
+            -- it is still there afterwards.
+            if armed and not before and not armed.chosen and c.justUsed(armed.name, now) then armed = nil end
             if armed and before and before.key == armed.key then
                 c.armed = armed
                 -- A choice from the bar is said before the game shows it readied, so without
@@ -1861,7 +2034,10 @@ function M.new(host)
                 -- A readied action previews itself; the walk's hover is given back.
                 dropWalk()
                 -- The walk's own jump is said by the walk.
-                if not (c.auto and c.auto.spell == armed.spell) then say(aimingText(armed)) end
+                if not (c.auto and c.auto.spell == armed.spell) then
+                    say(c.onSelf(armed) and F("CombatAimingSelf", "%s, on the character itself. Enter uses it", armed.name)
+                        or aimingText(armed))
+                end
                 -- A creature already aimed at keeps the aim for the new action.
                 if c.aim then host.aim(c.aim.entity); c.pending = { id = c.aim.id, at = now } end
             elseif not armed and before then
@@ -1904,9 +2080,12 @@ function M.new(host)
                         at and string.format("%.1f/%.1f/%.1f", at[1], at[2], at[3]) or "-",
                         tostring(path and path.calculated), tostring(path and path.distance), tostring(p and p.aoo)))
                 end
-                local words = join({ p and p.aoo and T("CombatProvokes", "provokes attacks of opportunity") or nil,
+                local provokes = p and p.aoo
+                local words = join({ provokes and T("CombatProvokes", "provokes attacks of opportunity") or nil,
                     c.walk.asking and c.asked and T("CombatPressAgain", "press again to confirm") or nil })
                 if words ~= "" then say(words, false) end
+                -- Told: the order that follows is not held back for it once more (host.moveTo).
+                if provokes and host.provokeTold then host.provokeTold(c.walk.point, c.walk.target) end
                 if c.walk.passing then dropWalk() end
             end
         end
@@ -2003,7 +2182,8 @@ function M.new(host)
     -- level: the slot's SpellSlotLevel, as host.armed keys the action the game shows readied.
     function c.chose(spell, name, level)
         if type(spell) ~= "string" or spell == "" then return end
-        c.chosen = { spell = spell, name = name or spell, at = host.time(), key = spell .. "/" .. tostring(level or "") }
+        c.choseAt = host.time()
+        c.chosen = { spell = spell, name = name or spell, at = c.choseAt, key = spell .. "/" .. tostring(level or "") }
     end
     -- The pad's A on the game's own target (a11y-world): the game's reason when it will not.
     function c.padConfirm()

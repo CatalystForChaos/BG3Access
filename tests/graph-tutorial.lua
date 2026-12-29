@@ -311,8 +311,11 @@ pass()
 check(#logged == loggedBefore, "talk still showing is logged once")
 messages.children = { message("Sneaking"), line("Status", "Hidden"), line("DialogueNPC", "Help me!") }
 pass()
-check(last() == "Hidden" and #spoken == count + 2 and wasLogged("DialogueNPC", "Help me!"),
-    "talk is known by its type wherever it shows; a status line is still read: " .. last())
+check(#spoken == count + 1 and wasLogged("DialogueNPC", "Help me!"), "talk is known by its type wherever it shows; a status waits for the log")
+pass(); pass(); pass()
+check(last() == "Hidden" and #spoken == count + 2, "and is read when the log tells nothing: " .. last())
+pass(); pass(); pass(); pass()
+check(#spoken == count + 2, "once")
 options.props.ShowSubtitles = true
 barks.children, messages.children = { line("Dialogue", "Over here.") }, { message("Sneaking") }
 pass()
@@ -417,5 +420,37 @@ do
         check(joining:find("Gale", 1, true) and not joining:find("%", 1, true), language .. " says whom it joins: " .. joining)
         check(L.t("ListenInUnread", "x") ~= "x", language .. " has the line for portraits that could not be read")
     end
+end
+-- A status over a head: with whose it is, not when the log has told it, and not what a loaded game
+-- shows of conditions it had all along ("Dash" alone after every load, 2026-12-28).
+do
+    local told = {}
+    local quiet = Notices.new({ ui = Host.ui, time = Host.time, log = noticesLog, sentences = Host.sentences,
+        speak = function(line, interrupt) spoken[#spoken + 1] = { text = line, interrupt = interrupt } end,
+        root = function() return canvas end, available = function() return true end, keyboard = function() return true end,
+        toldOf = function(name) return told[name] == true end })
+    local function passes(n) for _ = 1, n do now = now + 300; quiet.tick() end end
+    banner.children, barks.children, side.children = {}, {}, {}
+    subtitleGrid.props.Opacity = 0
+    presenter.props.DataContext = node("ls.LocalPlayerEntityOverheads", {
+        EntityOverheads = node("ls.EntityOverheads", { TargetObject = node("ls.VMCharacter", { Name = "Myrana" }) }) })
+    messages.children = { line("Status", "Dash") }
+    count = #spoken
+    passes(8)
+    check(#spoken == count, "right after a load the conditions over the heads are no news: " .. last())
+    messages.children = {}; passes(10)
+    messages.children = { line("Status", "Dash") }; passes(5)
+    check(#spoken == count + 1 and last() == "Myrana: Dash" and spoken[#spoken].interrupt == false, "later one is said with its owner: " .. last())
+    messages.children = {}; passes(3)
+    messages.children = { line("Status", "Dash") }; passes(1); told.Dash = true; passes(6)
+    check(#spoken == count + 1, "one the log has told is left to it: " .. last())
+    -- A finished roll whose text is not drawn yet has only a name: nothing to say.
+    messages.children = {}
+    local rolling = node("ls.OverheadPassiveRoll", { Finished = true, Successful = true, Type = "Initiative" })
+    rolls.children = { node("ContentPresenter", { DataContext = rolling }, {}) }; passes(2)
+    check(#spoken == count + 1, "no name alone: " .. last())
+    rolls.children = { node("ContentPresenter", { DataContext = rolling }, { text("Initiative: 4") }) }; passes(1)
+    check(last() == "Myrana. Initiative: 4", "then both: " .. last())
+    rolls.children = {}
 end
 print("graph-tutorial: " .. checks .. " checks passed")

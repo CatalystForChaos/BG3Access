@@ -1419,7 +1419,19 @@
   <content contentuid="BG3AccessKeySignRightParen" version="1">закрывающая скобка</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">звёздочка</content>
   <content contentuid="BG3AccessNotEquipped" version="1">не надето</content>
+  <content contentuid="BG3AccessCombatProvokesAgain" version="1">Провоцирует атаки по возможности. Та же клавиша ещё раз — всё равно выполнить</content>
+  <content contentuid="BG3AccessCombatDetailsOnSpace" version="1">недоступно, пробел читает подробности</content>
   <content contentuid="BG3AccessRandomLookNone" version="1">ещё не создано</content>
+  <content contentuid="BG3AccessWalkArrived" version="1">На месте</content>
+  <content contentuid="BG3AccessAlreadyThere" version="1">уже на месте</content>
+  <content contentuid="BG3AccessArrivedActsOnIt" version="1">На месте; цель рядом, Enter — действие с ней</content>
+  <content contentuid="BG3AccessRouteFall" version="1">на пути: падение с высоты [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Отменить готовое действие</content>
+  <content contentuid="BG3AccessCombatDidNotMove" version="1">Персонаж не сдвинулся с места</content>
+  <content contentuid="BG3AccessCombatAimingSelf" version="1">[1], на себя. Enter применяет</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">Курсор на вашем персонаже. Выберите цель для «[1]» или сдвиньте курсор</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] заденет место, где стоит ваш персонаж. Enter ещё раз применит здесь</content>
+  <content contentuid="BG3AccessCombatAttackSpot" version="1">место для удара [1]</content>
   <content contentuid="BG3AccessAdjustEnd" version="1">конец</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter на цифровом блоке</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>

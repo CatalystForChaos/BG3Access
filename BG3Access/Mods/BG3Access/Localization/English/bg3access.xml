@@ -1419,7 +1419,19 @@
   <content contentuid="BG3AccessKeySignRightParen" version="1">right parenthesis</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">asterisk</content>
   <content contentuid="BG3AccessNotEquipped" version="1">not equipped</content>
+  <content contentuid="BG3AccessCombatProvokesAgain" version="1">Provokes attacks of opportunity. The same key again does it anyway</content>
+  <content contentuid="BG3AccessCombatDetailsOnSpace" version="1">unavailable, Space reads the details</content>
   <content contentuid="BG3AccessRandomLookNone" version="1">none made yet</content>
+  <content contentuid="BG3AccessWalkArrived" version="1">Arrived</content>
+  <content contentuid="BG3AccessAlreadyThere" version="1">already there</content>
+  <content contentuid="BG3AccessArrivedActsOnIt" version="1">Arrived; the target is near, Enter acts on it</content>
+  <content contentuid="BG3AccessRouteFall" version="1">on the way: a fall of [1]</content>
+  <content contentuid="BG3AccessWorldBindingcancelAim" version="1">Cancel the readied action</content>
+  <content contentuid="BG3AccessCombatDidNotMove" version="1">The character did not move</content>
+  <content contentuid="BG3AccessCombatAimingSelf" version="1">[1], on the character itself. Enter uses it</content>
+  <content contentuid="BG3AccessCombatCursorOnSelf" version="1">The cursor is on the character. Choose a target for [1], or move the cursor</content>
+  <content contentuid="BG3AccessCombatOnOwnSpot" version="1">[1] would hit the character's own place. Enter again uses it there</content>
+  <content contentuid="BG3AccessCombatAttackSpot" version="1">attack spot [1]</content>
   <content contentuid="BG3AccessAdjustEnd" version="1">end</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Keypad Enter</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
