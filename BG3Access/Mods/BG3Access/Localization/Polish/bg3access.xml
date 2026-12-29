@@ -1418,6 +1418,9 @@
   <content contentuid="BG3AccessKeySignDollar" version="1">dolar</content>
   <content contentuid="BG3AccessKeySignRightParen" version="1">nawias zamykający</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">gwiazdka</content>
+  <content contentuid="BG3AccessNotEquipped" version="1">niezałożone</content>
+  <content contentuid="BG3AccessRandomLookNone" version="1">jeszcze nie utworzono</content>
+  <content contentuid="BG3AccessAdjustEnd" version="1">koniec</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter na klawiaturze numerycznej</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>

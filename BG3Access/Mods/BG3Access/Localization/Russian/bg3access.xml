@@ -1418,6 +1418,9 @@
   <content contentuid="BG3AccessKeySignDollar" version="1">доллар</content>
   <content contentuid="BG3AccessKeySignRightParen" version="1">закрывающая скобка</content>
   <content contentuid="BG3AccessKeySignAsterisk" version="1">звёздочка</content>
+  <content contentuid="BG3AccessNotEquipped" version="1">не надето</content>
+  <content contentuid="BG3AccessRandomLookNone" version="1">ещё не создано</content>
+  <content contentuid="BG3AccessAdjustEnd" version="1">конец</content>
   <content contentuid="BG3AccessKeyNameKeypadEnter" version="1">Enter на цифровом блоке</content>
   <content contentuid="BG3AccessKeyNameEscape" version="1">Escape</content>
   <content contentuid="BG3AccessKeyNameBackspace" version="1">Backspace</content>

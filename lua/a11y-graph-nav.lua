@@ -42,8 +42,8 @@ local READER_KEY = { LEFT = "HOME", RIGHT = "END" }
 local PAD_STEP = { UP = -1, LEFT = -1, DOWN = 1, RIGHT = 1 }
 function M.new(host, K, T, P)
     T = T or _G.Tooltips
-    local n = { active = false, states = {}, stateContexts = {}, open = {}, widgetOf = {}, passiveSpeech = {}, gapsNoted = {}, serial = 0,
-        lastScan = -math.huge }
+    local n = { active = false, states = {}, stateContexts = {}, scopes = {}, open = {}, widgetOf = {}, passiveSpeech = {},
+        gapsNoted = {}, serial = 0, lastScan = -math.huge }
     local pad = P and P.padChord and P.padMenu
         -- Back alone opens the reader, as Space does on the keyboard: the game binds it to pinning
         -- a tooltip, which shows a picture and says nothing, so the game's own Back moves to Back + Y.
@@ -64,6 +64,8 @@ function M.new(host, K, T, P)
         RadioButton = "radio button", Tab = "tab" }
     local function spokenValue(value)
         if type(value) == "boolean" then return (value and host.translate("On", "on") or host.translate("Off", "off")) end
+        -- A whole number has no decimal place to say ("20.0", "0.0" on the options' sliders).
+        if math.type(value) == "float" and value == math.floor(value) and math.abs(value) < 1e15 then value = math.tointeger(value) end
         return value ~= nil and tostring(value) or host.translate("h823595e6g550fg4614gb1ddgdcd323bb4c69", "empty")
     end
 
@@ -184,6 +186,7 @@ function M.new(host, K, T, P)
                 parts[#parts + 1] = K.part(host.translate("GraphRole" .. entry.role, roles[entry.role]), "role")
             end
             if entry.selected then parts[#parts + 1] = K.part(host.translate("h46206b54gae33g4546ga5dfg13de4a4c66aa", "selected"), "selected") end
+            if entry.worn then parts[#parts + 1] = K.part(host.translate("ha1ff7c28g1ddcg41d2g92e4g3b15371c596d", "Equipped"), "worn") end
             if entry.enabled == false then parts[#parts + 1] = K.part(host.translate("Unavailableba691ba0", "unavailable"), "enabled") end
             if entry.reason then parts[#parts + 1] = K.part(entry.reason, "reason") end
             -- A list the game virtualises realizes only some rows, and a grid lists its focused
@@ -348,20 +351,20 @@ function M.new(host, K, T, P)
             if P.padButtons[name] and P.padChord(name) == chord then return name end
         end
     end
-    local function focusAndAnnounce(from, title, deadline)
+    local function focusAndAnnounce(from, title, deadline, fromStop)
         local key = n.state.curKey.key
         -- On a controller screen the game has already put its focus there.
         if n.snapshot.follow then announce(from, title); return end
         local focused, reason = host.perform(n.snapshot.context, key, "focus", from)
         local entry = entryFor(key)
         if reason == "pending" or (entry and entry.ready == false) then
-            n.waitingFocus = { key = key, from = from, title = title, deadline = deadline or host.time() + 1000 }
+            n.waitingFocus = { key = key, from = from, title = title, deadline = deadline or host.time() + 1000, fromStop = fromStop }
             if not deadline then trace("realize key=" .. key) end
             return
         end
         n.waitingFocus = nil
         trace("focus key=" .. key .. " dispatched=" .. tostring(focused))
-        announce(from, title)
+        announce(from, title, fromStop)
     end
 
     -- Only a context this graph published is ever reset: the world layer owns the pad otherwise.
@@ -401,7 +404,7 @@ function M.new(host, K, T, P)
         for _, key in ipairs(n.open) do covered[key] = true end
         for key in pairs(n.states) do
             if not covered[key] and not (host.stillOpen and host.stillOpen(n.widgetOf[key])) then
-                n.states[key], n.stateContexts[key], n.widgetOf[key] = nil, nil, nil
+                n.states[key], n.stateContexts[key], n.widgetOf[key], n.scopes[key] = nil, nil, nil, nil
             end
         end
     end
@@ -456,6 +459,62 @@ function M.new(host, K, T, P)
         end
         n.reader.clear()
         n.reason = reason
+        n.pressed, n.turnedOff, n.expect = nil, nil, nil
+    end
+
+    -- What a press did to the pressed row itself waits this long: its page may be on its way out, and
+    -- fades with the button already off ("unavailable" after Close and after Venture Forth).
+    local PRESS_FADE = 1000
+    -- A press on a thing (entry.answer: an item of the bag) that changes nothing on the page and brings
+    -- no word within ANSWER ms: the game did nothing with it, which a sighted player sees. Thieves'
+    -- tools and an onyx were answered with silence (2026-12-28).
+    local ANSWER = 2500
+    local function pageState(snapshot)
+        local parts = { tostring(snapshot.context) }
+        for _, e in ipairs(snapshot.entries) do
+            parts[#parts + 1] = table.concat({ e.key, tostring(e.label), tostring(e.value),
+                tostring(e.reason ~= e.quietReason and e.reason or nil),
+                tostring(e.worn), tostring(e.enabled), tostring(e.selected) }, "\1")
+        end
+        return table.concat(parts, "\2")
+    end
+    local function followPress(now)
+        local press = n.expect
+        if not press then return end
+        if host.spoken and host.spoken() ~= press.spoken or pageState(n.snapshot) ~= press.state then n.expect = nil
+        elseif now - press.at >= ANSWER then
+            n.expect = nil
+            host.speak(host.translate("InteractionNothingHappened", "Nothing happened"), true)
+        end
+    end
+    -- What became of the row the cursor stayed on: its value, open or closed, selected, worn or
+    -- taken off, available, why.
+    local function sayState(before, current)
+        local parts = {}
+        if before.value ~= current.value then parts[#parts + 1] = spokenValue(current.value) end
+        if current.expandable and (before.expanded == true) ~= (current.expanded == true) then
+            parts[#parts + 1] = K.hooks.expandedStateText(current.expanded == true)
+        end
+        if (before.selected == true) ~= (current.selected == true) then
+            parts[#parts + 1] = (current.selected and host.translate("h46206b54gae33g4546ga5dfg13de4a4c66aa", "selected") or host.translate("NotSelected", "not selected"))
+        end
+        if (before.worn == true) ~= (current.worn == true) then
+            parts[#parts + 1] = current.worn and host.translate("ha1ff7c28g1ddcg41d2g92e4g3b15371c596d", "Equipped") or host.translate("NotEquipped", "not equipped")
+        end
+        if (before.enabled ~= false) ~= (current.enabled ~= false) then
+            -- Escape presses Close from any row, and the row under the cursor goes grey with the page.
+            local pressed = n.pressed
+            if current.enabled == false and pressed and (pressed.back or pressed.key == current.key) and host.time() - pressed.at < PRESS_FADE then
+                n.turnedOff = { key = current.key, at = pressed.at + PRESS_FADE }
+            else
+                n.turnedOff = nil
+                parts[#parts + 1] = (current.enabled == false and host.translate("Unavailableba691ba0", "unavailable") or host.translate("h76bfc212gcdd9g4c2ag899eg6bbeaf84f1e5", "available"))
+            end
+        end
+        -- quietReason: one that is no news by itself (the game marks an item "new" once it was pressed).
+        if before.reason ~= current.reason and current.reason and current.reason ~= current.quietReason then parts[#parts + 1] = current.reason end
+        if #parts > 0 then host.speak(table.concat(parts, ", "), true) end
+        traceValue(current)
     end
 
     -- The graph takes each stop as one run: a stop met again after another one left the whole
@@ -511,7 +570,16 @@ function M.new(host, K, T, P)
         -- The same screen rebuilt in place (one roll with a bonus added): the cursor is kept.
         local rebuilt = changed and n.snapshot ~= nil and snapshot.rebuildScope ~= nil
             and n.snapshot.rebuildScope == snapshot.rebuildScope
-        local reset = changed and not rebuilt and snapshot.resetFocus and n.stateContexts[snapshot.key] ~= snapshot.context
+        -- The same window with something in it changed: an item taken, a choice made, the Close button
+        -- that comes a moment after the page (snapshot.scope: the window and what it shows). Its title
+        -- is not said again, only what changed where the cursor stands.
+        local inPlace = changed and not rebuilt and previous ~= nil and snapshot.scope ~= nil
+            and previous.key == snapshot.key and previous.scope == snapshot.scope
+        -- anew: what the window shows is another thing now (the next container, another letter), so it
+        -- begins at its start, though it never closed.
+        local reset = changed and not rebuilt and not inPlace
+            and (snapshot.resetFocus and n.stateContexts[snapshot.key] ~= snapshot.context
+                or snapshot.anew and n.scopes[snapshot.key] ~= nil and n.scopes[snapshot.key] ~= snapshot.scope)
         -- A prompt that opens fresh (openFresh) and comes up again while the last one is still on
         -- the screen, about something else (a new titleScope: a second reaction asked while the
         -- popup is up), is a new prompt: it opens on its own first choice. The cursor stayed on
@@ -536,6 +604,7 @@ function M.new(host, K, T, P)
             n.state = (not reset and n.states[snapshot.key]) or K.newState()
             n.states[snapshot.key] = n.state
             n.stateContexts[snapshot.key] = snapshot.context
+            n.scopes[snapshot.key] = snapshot.scope
             n.graph = K.newGraph(makeRender, n.state)
             oldKey = nil
         end
@@ -690,6 +759,13 @@ function M.new(host, K, T, P)
                 if said then announce(nil, nil, oldEntry and oldEntry.stop, spoken ~= nil or swapped ~= false)
                 else n.lastKey, n.lastText = key, currentText end
                 if #shifted > 0 then host.speak(table.concat(shifted, ". "), not (said or spoken)) end
+            elseif inPlace and not snapshot.follow then
+                local now = entryFor(key)
+                if oldEntry and now and oldEntry.key == key and oldEntry.label == now.label then
+                    sayState(oldEntry, now)
+                    n.lastKey, n.lastText = key, currentText
+                    host.perform(snapshot.context, key, "focus")
+                else focusAndAnnounce(nil, nil, nil, oldEntry and oldEntry.stop) end
             elseif snapshot.quietAttach then
                 n.lastKey, n.lastText = key, currentText
                 n.pendingBrowse = true
@@ -702,7 +778,7 @@ function M.new(host, K, T, P)
                 host.log("Timed out realizing setting: " .. key)
                 host.speak(host.translate("Unavailableba691ba0", "unavailable"), true)
                 n.lastKey, n.lastText = key, currentText
-            else focusAndAnnounce(pending.from, pending.title, pending.deadline) end
+            else focusAndAnnounce(pending.from, pending.title, pending.deadline, pending.fromStop) end
         elseif n.focusUnheard and snapshot.follow and snapshot.focusKey then
             -- The game's cursor lands at last: said even where the graph already sat, with its
             -- stop when that is not the one the player last heard.
@@ -740,20 +816,7 @@ function M.new(host, K, T, P)
             -- Staying on one control is state feedback, not a fresh landing.
             -- Compare semantic fields so surrounding labels/roles/positions do
             -- not repeat on each adjustment or native value update.
-            local current, parts = entryFor(key), {}
-            if oldEntry.value ~= current.value then parts[#parts + 1] = spokenValue(current.value) end
-            if current.expandable and (oldEntry.expanded == true) ~= (current.expanded == true) then
-                parts[#parts + 1] = K.hooks.expandedStateText(current.expanded == true)
-            end
-            if (oldEntry.selected == true) ~= (current.selected == true) then
-                parts[#parts + 1] = (current.selected and host.translate("h46206b54gae33g4546ga5dfg13de4a4c66aa", "selected") or host.translate("NotSelected", "not selected"))
-            end
-            if (oldEntry.enabled ~= false) ~= (current.enabled ~= false) then
-                parts[#parts + 1] = (current.enabled == false and host.translate("Unavailableba691ba0", "unavailable") or host.translate("h76bfc212gcdd9g4c2ag899eg6bbeaf84f1e5", "available"))
-            end
-            if oldEntry.reason ~= current.reason and current.reason then parts[#parts + 1] = current.reason end
-            if #parts > 0 then host.speak(table.concat(parts, ", "), true) end
-            traceValue(current)
+            sayState(oldEntry, entryFor(key))
             n.lastKey, n.lastText = key, currentText
             -- The game answered the press on this row (a carousel turns, its focus stays): no end
             -- of a list to say again. Weighed as one, it read the whole row a scan after its new
@@ -992,6 +1055,26 @@ function M.new(host, K, T, P)
         host.speak(table.concat(lines, ". "), true)
     end
 
+    -- The rows of a page, whatever state they are in, and whether a page has none but these: one
+    -- that is closing only loses rows, another page brings its own.
+    local CLOSING = 1000
+    local function rowKeys(snapshot)
+        local keys = {}
+        for _, entry in ipairs(snapshot.entries) do keys[entry.key] = true end
+        return keys
+    end
+    local function onlyThese(snapshot, keys)
+        for _, entry in ipairs(snapshot.entries) do if not keys[entry.key] then return false end end
+        return true
+    end
+    -- The page whose own Close was pressed, as it was before (closing), on its way out. One with another
+    -- way back is no page fading: a panel over it was closed (the respec's Skills), and it goes on.
+    local function goingOut(snapshot, closing)
+        if snapshot.key ~= closing.key or not onlyThese(snapshot, closing.rows) then return false end
+        if snapshot.back ~= nil and snapshot.back ~= closing.back then return false end
+        return snapshot.context ~= closing.context or #snapshot.entries < closing.count
+    end
+
     local function operate(key, shift, ctrl, letter)
         if ctrl and key == "F1" then sayKeys(); return false end
         if n.search and not searchStands() then n.search = nil end
@@ -1120,7 +1203,13 @@ function M.new(host, K, T, P)
                 elseif key == "RIGHT" then n.graph:treeRight()
                 else n.graph:treeLeft() end
             elseif entry.adjust and entry.enabled ~= false then action = "adjust"
-            else n.graph:move(direction == -1 and "left" or "right") end
+            else
+                n.graph:move(direction == -1 and "left" or "right")
+                -- A locked list or slider: the press is answered, as Enter is.
+                if entry.adjust and n.state.curKey.key == before then
+                    host.speak(host.translate("Unavailableba691ba0", "unavailable"), true)
+                end
+            end
         elseif key == "HOME" or key == "END" then
             n.graph:moveToEdge(key == "HOME" and "up" or "down")
         elseif key == "TAB" then
@@ -1132,7 +1221,15 @@ function M.new(host, K, T, P)
                 end
             end
         elseif key == "RETURN" or key == "KP_ENTER" then
-            if entry.activate and entry.enabled ~= false then action = "activate" end
+            -- The page that is open already: the game takes no press on its button.
+            if entry.activate and entry.current then
+                host.speak(host.translate("h46206b54gae33g4546ga5dfg13de4a4c66aa", "selected"), true)
+            elseif entry.activate and entry.enabled ~= false then action = "activate"
+            elseif entry.activate then
+                -- The press is answered: silence sounded like a key that was not heard.
+                host.speak(entry.selected and host.translate("h46206b54gae33g4546ga5dfg13de4a4c66aa", "selected")
+                    or host.translate("Unavailableba691ba0", "unavailable"), true)
+            end
         elseif key == "BACKSPACE" then
             if entry.secondary and entry.enabled ~= false then action = "secondary" end
         elseif key == "ESCAPE" and n.snapshot.back then
@@ -1155,7 +1252,11 @@ function M.new(host, K, T, P)
                 else host.release() end
             else host.release() end
             if action == "activate" and entry.stop == "tabs" and before == entry.key then n.pendingFocus = before end
+            local leaving = action == "activate" and before == n.snapshot.back
+                and { rows = rowKeys(n.snapshot), count = #n.snapshot.entries, context = n.snapshot.context,
+                    key = n.snapshot.key, back = before, at = host.time() } or nil
             local dispatched = host.perform(n.snapshot.context, before, action, direction, shift)
+            n.closing = dispatched and leaving or nil
             if n.skillsOpening and not dispatched then
                 n.skillsOpening = nil
                 publish()
@@ -1173,9 +1274,17 @@ function M.new(host, K, T, P)
                     label = pressed and pressed.label, ok = dispatched and true or false })
             end
             n.lastScan = -math.huge
+            if dispatched then n.pressed = { key = before, back = before == n.snapshot.back, at = host.time() } end
+            n.expect = dispatched and action == "activate" and entry.answer
+                and { at = host.time(), spoken = host.spoken and host.spoken(), state = pageState(n.snapshot) } or nil
             if not dispatched then
-                host.log("Action unavailable: " .. before)
-                host.speak(host.translate("Unavailableba691ba0", "unavailable"), true)
+                -- A slider or a list at its end takes no further step; it is not unavailable.
+                if action == "adjust" then
+                    host.speak(spokenValue(entry.value) .. ", " .. host.translate("AdjustEnd", "end"), true)
+                else
+                    host.log("Action unavailable: " .. before)
+                    host.speak(host.translate("Unavailableba691ba0", "unavailable"), true)
+                end
             end
             return true
         end
@@ -1320,7 +1429,20 @@ function M.new(host, K, T, P)
                 if (key or #pads > 0) and host.inputSeen then host.inputSeen(now) end
                 local snapshot, reason = host.snapshot()
                 n.lastScan = now
-                if not snapshot then detach(reason); return end
+                if not snapshot then n.closing = nil; detach(reason); return end
+                -- A page fades out after its own Close was pressed and shows its rows once more with
+                -- that button disabled (Examine, 0.4 s): its context is another one by that, and the
+                -- closing page was announced again (the player's log and live, 2026-12-25). One that
+                -- stays open is announced after all.
+                -- Its rows go one after the other too, and the cursor fell from one to the next, each
+                -- said: the appearance page after Back, twice in the player's log of 2026-12-28.
+                local closing = n.closing
+                if closing and now - closing.at < CLOSING and goingOut(snapshot, closing) then
+                    n.active = false
+                    host.release()
+                    releasePad()
+                    return
+                elseif closing and (now - closing.at >= CLOSING or snapshot.context ~= closing.context) then n.closing = nil end
                 local attachDelay = snapshot.attachDelay
                 -- A dismissed confirmation can expose the old parent for a
                 -- few frames before loading replaces it. Settle that parent
@@ -1344,6 +1466,14 @@ function M.new(host, K, T, P)
                 end
                 n.pendingAttach = nil
                 attach(snapshot)
+                -- The page still stands: the button its own press turned off is told after all.
+                local off = n.turnedOff
+                if off and n.active and now >= off.at then
+                    n.turnedOff = nil
+                    local entry = n.state.curKey.key == off.key and entryFor(off.key)
+                    if entry and entry.enabled == false then host.speak(host.translate("Unavailableba691ba0", "unavailable"), true) end
+                end
+                if n.active then followPress(now) end
             end
             if not n.active then return end
             local opening = n.skillsOpening
@@ -1411,7 +1541,7 @@ function M.new(host, K, T, P)
         detach()
         n.states = {}
         n.stateContexts = {}
-        n.open, n.widgetOf, n.emptySince = {}, {}, nil
+        n.open, n.widgetOf, n.scopes, n.emptySince = {}, {}, {}, nil
     end
     -- The focused entry when it hands the keys to the world (entry.worldKeys), else nil.
     function n.worldKeysEntry()

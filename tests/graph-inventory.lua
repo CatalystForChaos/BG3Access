@@ -15,7 +15,9 @@ local function node(kind, props, children)
         { __tostring = function() return kind .. ":" .. id end })
 end
 local function text(s, name) return node("TextBlock", { Text = s, Name = name }) end
-local function tr(handle) return "tr:" .. handle end
+local function tr(handle)
+    return handle == "h7660812bg5518g4b67g8fbdg835faf6ef636" and "Equipped by [1]" or "tr:" .. handle
+end
 local EQUIPMENT = "h091222a8ga54fg4ac6g862dg4b260b2c37f0"
 local CLOSE = "h6fefa28bg2149g4cacga071gd95b236b2d0b"
 local EMPTY = "h823595e6g550fg4614gb1ddgdcd323bb4c69"
@@ -69,7 +71,7 @@ for i, it in ipairs({ potion, false, dagger }) do
     local slot = node("ls.VMInventorySlot", { Index = i - 1, Object = it or nil })
     slots[i] = slot
     local container, base = cell(slot, { { "Drink (Tav)" }, { "Send to", title = true }, { "Camp", indented = true },
-        { "Learn Spell", enabled = false } })
+        { "Learn Spell", enabled = false }, { "Give to", title = true }, { "Camp", indented = true }, { "Drink (Tav)" } })
     cells[i] = base
     list.children[#list.children + 1] = container
 end
@@ -414,6 +416,9 @@ check(opened[#opened] == cells[3] and cells[3].menu.props.IsOpen, "Backspace rai
 tick(nav)
 check(last():find("Dagger", 1, true) and last():find("Drink (Tav)", 1, true), "the open menu is announced with the item")
 snapshot = assert(Host.snapshot())
+check(entry(snapshot, "menu/3").label:find("Camp", 1, true) and entry(snapshot, "menu/6").label:find("Give to", 1, true)
+    and entry(snapshot, "menu/6").label:find("Camp", 1, true) and not entry(snapshot, "menu/7"),
+    "the same words under two titles are two entries, a repeated one is one")
 check(snapshot.key == "InventoryMenu" and entry(snapshot, "menu/2").role == "Text"
     and entry(snapshot, "menu/4").enabled == false and snapshot.back == "menu/close",
     "the menu lists its titles, entries and their availability; Escape closes it")
@@ -471,6 +476,23 @@ check(snapshot.key == "InventoryAvailable" and snapshot.title == "Melee Main Han
     and entry(snapshot, "available/cap").label == "Leather Cap" and snapshot.back == "available/close"
     and not entry(snapshot, "available/close"),
     "the available equipment is listed under the popup's header; Escape closes it")
+-- The one in the slot, and one that somebody else wears, are told apart as their icons tell them.
+do
+    local cap = popupList.children[1].props.DataContext.props.Object
+    local context = snapshot.context
+    check(snapshot.anew == true and snapshot.scope ~= nil, "each slot's list begins at its first item")
+    check(entry(snapshot, "available/cap").worn == nil and entry(snapshot, "available/cap").answer == true, "one that lies in the bag is not marked")
+    cap.props.Equipped, cap.props.EquippedBy = "eoc::Equipped::Equipped", node("ls.VMCharacter", { Name = "Shadowheart", EntityUUID = "sh" })
+    snapshot = assert(Host.snapshot())
+    check(entry(snapshot, "available/cap").worn == nil and entry(snapshot, "available/cap").reason == "Equipped by Shadowheart",
+        "one that another wears says who: " .. tostring(entry(snapshot, "available/cap").reason))
+    cap.props.EquippedBy = nil
+    snapshot = assert(Host.snapshot())
+    check(entry(snapshot, "available/cap").worn == true and snapshot.context == context, "the worn one is marked, on the same page")
+    cap.props.Equipped = "eoc::Equipped::NotEquipped"
+    snapshot = assert(Host.snapshot())
+    check(entry(snapshot, "available/cap").worn == nil, "and one taken off is not")
+end
 check(Host.perform(snapshot.context, "available/cap", "activate") and activated[#activated].Type == "ls.LSButton",
     "Enter on an available item presses its button")
 check(Host.perform(snapshot.context, "available/close", "activate") and Host.snapshot().key == "Inventory",
@@ -637,7 +659,7 @@ do
     chestBase.props.ToolTip = node("ls.LSTooltip", { PlacementTarget = chestBase, IsOpen = true },
         { node("DockPanel", { Name = "EnclosingPanel" }, { equipped, hovered }) })
     local card = assert(Host.tooltip(camp.context, camp.landKey))
-    check(card.lines[1].text == "Potion of Healing" and card.lines[2].text == "Regain hit points.",
+    check(card.title == "Potion of Healing, quantity 3" and card.lines[1].text == "Regain hit points.",
         "camp tooltip starts with the requested item even when the equipped comparison comes first")
     hovered.props.IsVisible = false
     local waitingCard, waitingReason = Host.tooltip(camp.context, camp.landKey)

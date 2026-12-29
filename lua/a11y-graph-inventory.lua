@@ -131,6 +131,7 @@ local PARTY_GOLD = "ha6564037g4678g44cdga274gadc09cbef56f"
 local LOCK = "h1cc952dag4592g47e8gb4e7g2e3790f409e7"
 local CLOSE = "h6fefa28bg2149g4cacga071gd95b236b2d0b"
 local EMPTY = "h823595e6g550fg4614gb1ddgdcd323bb4c69"
+local EQUIPPED_BY = "h7660812bg5518g4b67g8fbdg835faf6ef636" -- "Equipped by [1]", the item card's line
 -- The controller panel's carousel (DataTemplates_c.xaml FullScreenCarousel).
 local TAB_NAMES = { Inventory = INVENTORY, Features = "hf47ecf7fg134ag450bgbd19g842767d4bf78",
     Reactions = "h2fda2a98g24aeg4745ga96fg486c04590c4e", Skills = "hbdc95889g6f3fg46efg9993g036cf077a0e7",
@@ -327,8 +328,19 @@ function M.new(host)
         local count = tonumber(read(item, "Count")) or 1
         return count > 1 and host.format("LootItemCount", "%s, quantity %s", name, count) or name
     end
-    local function itemStates(item)
+    -- Who wears an item, as the icon on it shows (DataTemplates.xaml, EquippedItemIconIndicator): true
+    -- for the character of this panel, else the game's own words with the name.
+    local function wornBy(item, character)
+        local state = enum(read(item, "Equipped"))
+        if not state or state == "NotEquipped" then return nil end
+        local who = read(item, "EquippedBy")
+        if who == nil or character ~= nil and tostring(read(who, "EntityUUID")) == tostring(read(character, "EntityUUID")) then return true end
+        local name, words = text(read(who, "Name")), text(EQUIPPED_BY)
+        return name and words and (words:gsub("%[1%]", function() return name end)) or true
+    end
+    local function itemStates(item, worn)
         local states = {}
+        if type(worn) == "string" then states[1] = worn end
         if read(item, "IsNew") == true then states[#states + 1] = host.translate("InventoryNew", "new") end
         if read(item, "IsStolen") == true then states[#states + 1] = host.translate("Stolen", "stolen") end
         return #states > 0 and table.concat(states, ", ") or nil
@@ -371,16 +383,19 @@ function M.new(host)
         for i, item in ipairs(items) do
             local header = read(item, "Header")
             local label = header and text(read(header, "Header")) or host.label(item)
-            if label and not seen[label] then
-                seen[label] = true
+            if label then
                 local heading = header and read(header, "IsTitle") == true
                 -- An indented entry belongs to the title above it ("Give to" > a companion).
                 if heading then section = label
                 elseif section and header and read(header, "IsIndented") == true then
                     label = host.format("InventoryMenuSubItem", "%s: %s", section, label)
                 else section = nil end
-                local enabled = read(item, "IsEnabled") ~= false and not (header and read(header, "IsEnabled") == false)
-                rows[#rows + 1] = { index = i, item = item, label = label, heading = heading, enabled = enabled }
+                -- Listed once, with its title: the same companion under two titles is two entries.
+                if not seen[label] then
+                    seen[label] = true
+                    local enabled = read(item, "IsEnabled") ~= false and not (header and read(header, "IsEnabled") == false)
+                    rows[#rows + 1] = { index = i, item = item, label = label, heading = heading, enabled = enabled }
+                end
             end
         end
         return rows
@@ -656,6 +671,9 @@ function M.new(host)
             for i, cell in ipairs(selector.cells) do
                 local item = read(cell, "DataContext")
                 local row, binding = cellRow(cell, item)
+                -- The one in the slot already, or on someone else, as its icon shows.
+                local worn = item and wornBy(item, player and read(player, "SelectedCharacter")) or nil
+                if worn then row.worn, row.reason = worn == true or nil, itemStates(item, worn) end
                 row.key, row.stop = item and "available/" .. tostring(read(item, "EntityUUID") or i) or "available/empty/" .. i, "available"
                 binding.control, binding.container = cell, nil
                 add(row, binding)
@@ -1225,8 +1243,10 @@ function M.new(host)
         elseif page == 1 then
             -- The available-equipment popup sits over the page; Escape closes it.
             if popup.root and (popup.list or popup.close) then
+                -- What fits one slot: it begins at the first item whenever it opens.
                 local available = { key = "InventoryAvailable", title = popup.title or name, entries = {},
-                    context = context .. ":available:" .. id(popup.root), stopTitles = {} }
+                    context = context .. ":available:" .. id(popup.root), stopTitles = {},
+                    scope = id(popup.root) .. ":" .. tostring(popup.title), anew = true }
                 local availableBindings = {}
                 for i, row in ipairs(popup.containers) do
                     local item = read(row.slot, "Object")
@@ -1237,9 +1257,12 @@ function M.new(host)
                         local key = "available/" .. tostring(read(item, "EntityUUID") or i)
                         local menu, menuBindings = menuFor(widget, key, row.container, itemName(item))
                         if menu then return menu, menuBindings end
+                        local worn = wornBy(item, character)
                         available.entries[#available.entries + 1] = { key = key, label = itemLabel(item),
                             stop = "available", role = "Button", speechRole = false, enabled = button ~= nil,
-                            reason = itemStates(item), activate = true, secondary = true }
+                            worn = worn == true or nil, reason = itemStates(item, worn), quietReason = host.translate("InventoryNew", "new"),
+                            activate = true, answer = true,
+                            secondary = true }
                         availableBindings[key] = { inventory = true, control = button, container = row.container,
                             list = popup.list, model = row.slot, description = itemDetails(item),
                             findTooltip = tooltipFinder(row.container) }
@@ -1307,8 +1330,10 @@ function M.new(host)
                     local key = "item/" .. tostring(read(item, "EntityUUID") or read(row.slot, "Index") or i)
                     local menu, menuBindings = menuFor(widget, key, row.container, itemName(item))
                     if menu then return menu, menuBindings end
-                    key = add({ key = key, label = itemLabel(item), stop = "items", reason = itemStates(item),
-                        activate = true, secondary = true },
+                    local worn = wornBy(item, character)
+                    key = add({ key = key, label = itemLabel(item), stop = "items", worn = worn == true or nil,
+                        reason = itemStates(item, worn), quietReason = host.translate("InventoryNew", "new"),
+                        activate = true, answer = true, secondary = true },
                         { item = item, owner = model, container = row.container, list = inventory.list,
                           model = row.slot, description = itemDetails(item),
                           findTooltip = tooltipFinder(row.container) })
