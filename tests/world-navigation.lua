@@ -621,6 +621,30 @@ do
     q.nav.cursor={0,0,60}; q.nav.touched="spot"; q.key("DELETE"); orders=#q.acted
     q.actor(nil); q.tick(1); stand(q,20); for _=1,12 do q.tick(0.5) end
     check(#q.acted==orders and q.said():find("The walk stopped",1,true),"a dialogue on the way: not ordered again: "..q.said())
+    -- Carried off within the level: the cursor comes along, and the list begins there.
+    q=new(); q.tick(1); q.nav.cursor={3,0,3}
+    q.actor({context="A/player",position={900,0,500},entity="player",id="player",name="Player",combat=false}); q.tick(0.1)
+    check(q.nav.cursor[1]==900 and q.nav.cursor[3]==500 and q.nav.selected==nil,"after a teleport the cursor is at the character")
+    -- A walk under way to the place left is over, unsaid; one the game leads through a passage goes on.
+    q=new(); q.route({reached=true,cost=60,destination={0,0,60}}); q.tick(1); q.key("PAGEDOWN"); q.nav.cursor={0,0,60}; q.nav.touched="spot"; q.key("DELETE")
+    before=#q.spoken; stand(q,-900); q.tick(0.1); for _=1,12 do q.tick(0.5) end
+    check(q.nav.walkWatch==nil and #q.spoken==before and q.nav.selected==nil,"carried away from its goal, a walk is no longer watched: "..q.said())
+    q=new(); q.route({reached=true,cost=60,destination={0,0,60}}); q.tick(1); q.key("PAGEDOWN"); q.nav.cursor={0,0,60}; q.nav.touched="spot"; q.key("DELETE")
+    stand(q,40); q.tick(0.1)
+    check(q.nav.walkWatch~=nil and q.nav.selected=="door" and q.nav.cursor[3]==40,"carried toward it, it is, and the choice stays")
+    q=new(); q.tick(1); q.actor({context="A/player",position={900,0,500},entity="player",id="player",name="Player",combat=false}); q.tick(0.1)
+    q.nav.cursor={903,0,503}
+    q.actor({context="A/player",position={905,0,500},entity="player",id="player",name="Player",combat=false}); q.tick(0.1)
+    check(q.nav.cursor[1]==903,"a walk leaves it where it is")
+    -- After C a list begins with the nearest, though something further off is still selected.
+    q=new()
+    for i=1,4 do q.items[i]={id="thing"..i,name="Thing "..i,kind="objects",entity="thing"..i,position={0,0,i},visible=true} end
+    q.tick(1); q.key("PAGEDOWN"); q.key("PAGEDOWN"); q.key("PAGEDOWN")
+    check(q.said():find("Thing 3",1,true),"three steps into the list: "..q.said())
+    q.key("C")
+    check(q.nav.selected=="thing3","C leaves the selection")
+    q.key("PAGEDOWN")
+    check(q.said():find("Thing 1",1,true),"and the list begins with the nearest: "..q.said())
 end
 -- Where the game leads only near a marker, how far its end is from it, and nothing when it is there.
 do

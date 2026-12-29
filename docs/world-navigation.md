@@ -651,7 +651,9 @@ of 520 by 520 took twice the memory of one of 512 by 512, and a build's peak fel
 74 MB. Since 2026-12-10
 the build is one job of the host's background work (`h.startJob`, `h.advanceJobs`): every long
 map job runs as a coroutine, and all of them share the frame's 4 ms, taking turns to start a
-frame, so the room build and the opening search below never stack their slices. The build's loops
+frame, so the room build and the opening search below never stack their slices. Since 2026-12-28 the
+share is a fifth of the time a frame takes, from 4 ms up to 20: with the game held to 10 pictures a
+second, 4 ms a frame made the room map take 25 to 32 s. The build's loops
 hand the frame back through the same pace as the search (`h.pace`, asked every 200 weighed
 steps), with no clock of their own. Two BG3 changes to the thresholds: a doorway may be up to 5 m
 wide (Nautiloid passages are 4-5 m), and a split also needs a constriction, narrower than 0.6 of
@@ -1447,6 +1449,10 @@ stops the walk: the state it is in then is `Save` (`h.savedSince`, 2026-12-29). 
 action or turn, and when another character is chosen: until 2026-12-29 the new one's place was measured against the
 last one's goal. "Enter acts on it" is not said of what can only be climbed on or pushed (`h.hasUse`). A drop of 4 m or
 more on the route is said before it.
+
+**Carried off within a level (2026-12-28).** The camp and a waypoint lie in the same level as the place left, up to
+a kilometre off. A step of more than 15 m between two ticks brings the cursor along and drops what was worked out
+for the old place: the openings that can be reached from it and a room map still being built (`h.carriedOff`).
 
 **Enter on a quest target acts on its object (2026-12-25).** Until then acting on a target only ever
 walked, so beside the transponder that ends the prologue nothing could be done from the quest

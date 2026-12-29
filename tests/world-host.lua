@@ -2622,6 +2622,17 @@ do
     check(#log==steps,"after a 30 ms step the work rests the next frames: "..table.concat(log,","))
     for _=1,3 do frame() end
     check(#log==steps+1,"and goes on once the overrun is paid back: "..table.concat(log,","))
+    -- With the game held to 10 pictures a second the work gets 20 ms of each 100, not 4.
+    do
+        local slowly=module("a11y-world-host").new(); local steps=0
+        slowly.startJob("s",function() for _=1,1000 do steps=steps+1; t=t+1000; slowly.pace() end end)
+        for _=1,30 do t=t+100000; slowly.advanceJobs() end
+        local before=steps; t=t+80000; slowly.advanceJobs()
+        check(steps-before>=18 and steps-before<=21,"a frame of 100 ms gives the background work 20 ms: "..(steps-before))
+        for _=1,60 do t=t+16000; slowly.advanceJobs() end
+        before=steps; t=t+16000; slowly.advanceJobs()
+        check(steps-before<=5,"and a frame of 16 ms gives it 4: "..(steps-before))
+    end
     -- One call held for 900 ms rests the work half a second at most, and an empty list no rest.
     wh.jobs={}; wh.workRestUntil=nil
     wh.startJob("z",function() t=t+900000; wh.pace(); log[#log+1]="z2" end)
@@ -2785,6 +2796,21 @@ do
     check(not built(5,0,1),"another floor under the feet waits for the map to be 5 s old")
     check(built(5,0,6),"another floor under the feet rebuilds once the map is 5 s old")
     check(built(9,9,0),"a character beyond the map's layer rebuilds at once")
+    -- A map that holds only a window of the explored ground knows nothing outside it: built anew at
+    -- once, where the party now is. A whole map waits for the explored area to change, as before.
+    built(0,0,1); rh.roomMap.cut=true; rh.roomJob=nil; rh.actor={position={900,0,500}}
+    rh.advanceRooms()
+    check(rh.roomJob~=nil,"outside the window of a cut map a new one is begun")
+    built(0,0,1); rh.roomJob=nil; rh.actor={position={900,0,500}}
+    rh.advanceRooms()
+    check(rh.roomJob==nil,"outside a whole map nothing is built until the explored area changes")
+    -- Carried away, the build and the search for the place left are given up.
+    rh.jobs={{name="rooms"},{name="openings"},{name="other"}}; rh.roomJob={level="A"}
+    rh.frontierCache={actor="x"}; rh.frontierBy={x={}}; rh.frontierBorrowed={}
+    rh.carriedOff()
+    check(#rh.jobs==1 and rh.jobs[1].name=="other" and rh.roomJob==nil and rh.frontierCache==nil and next(rh.frontierBy)==nil
+        and rh.frontierBorrowed==nil,"a teleport gives up what was being worked out for the place left")
+    rh.jobs={}
     -- The next party member's turn in a fight changes the scene, not the level.
     rh.scene="A/wyll"
     check(not built(0,0,6),"another character of the party on the same level keeps the map")
