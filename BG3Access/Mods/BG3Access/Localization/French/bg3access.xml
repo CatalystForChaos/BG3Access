@@ -1450,4 +1450,17 @@
   <content contentuid="BG3AccessKeyNameCtrl" version="1">Ctrl</content>
   <content contentuid="BG3AccessKeyNameShift" version="1">Maj</content>
   <content contentuid="BG3AccessKeyNameAlt" version="1">Alt</content>
+  <content contentuid="BG3AccessOneenemies" version="1">ennemi</content>
+  <content contentuid="BG3AccessOneallies" version="1">allié</content>
+  <content contentuid="BG3AccessOneneutrals" version="1">neutre</content>
+  <content contentuid="BG3AccessOnecorpses" version="1">cadavre</content>
+  <content contentuid="BG3AccessOnecontainers" version="1">conteneur</content>
+  <content contentuid="BG3AccessOnedoors" version="1">porte</content>
+  <content contentuid="BG3AccessOneexits" version="1">sortie</content>
+  <content contentuid="BG3AccessOneobjects" version="1">objet interactif</content>
+  <content contentuid="BG3AccessOneitems" version="1">objet</content>
+  <content contentuid="BG3AccessOnehazards" version="1">danger</content>
+  <content contentuid="BG3AccessOnetraps" version="1">piège</content>
+  <content contentuid="BG3AccessOnemarkers" version="1">point d'intérêt</content>
+  <content contentuid="BG3AccessOnemarks" version="1">repère</content>
 </contentList>

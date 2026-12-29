@@ -432,6 +432,9 @@ function M.new(host,keys,audio,combat,field,minigames)
         speak(lead(prefix,text))
         if t and not n.map then n.audio.review(t,n) end
     end
+    -- One thing of a kind; the lists are named in the plural (E).
+    local ONE={enemies="enemy",allies="ally",neutrals="neutral",corpses="corpse",containers="container",doors="door",
+        exits="exit",objects="object",items="item",hazards="hazard",traps="trap",markers="marker",marks="mark"}
     -- listed: the kind the list being stepped through is made of (a subcategory, or comma's
     -- allies); its name is not said again on every entry. Nor is "allies" on a party member.
     local function describe(item,index,count,prefix,listed,noCue)
@@ -448,7 +451,13 @@ function M.new(host,keys,audio,combat,field,minigames)
         -- A map marker says the map's own word for it (waypoint, trader, secret) instead of the list.
         if item.typeWord then
             if item.typeWord~=item.name then text=text..", "..item.typeWord end
-        elseif not item.party and not item.placeRow and not item.nearbyPlace and item.kind~=listed then text=text..", "..E(item.kind) end
+        -- The kind in the singular: this is one thing. Not after a name that says it already: an
+        -- unexplored area ("unexplored" stood in its line up to four times), an exit to a room.
+        elseif not item.party and not item.placeRow and not item.nearbyPlace and item.kind~=listed and item.kind~="unexplored"
+            and not item.roomExit then
+            local kind=ONE[item.kind] and T("One"..item.kind,ONE[item.kind]) or E(item.kind)
+            if kind~=item.name then text=text..", "..kind end
+        end
         if item.talk then text=text..", "..item.talk end
         -- Seen before and out of sight now: its place is where it was last seen.
         if item.remembered then text=text..", "..T("SeenEarlier", "seen earlier") end

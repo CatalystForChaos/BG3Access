@@ -51,6 +51,21 @@ function M.clutter(entity)
         end
     end
 end
+-- Whether the game opens this item as a container: one of its use actions is OpenClose. That is the
+-- game's own rule (ecl::Item::IsContainer), and the only things its world tooltips mark "*" (not
+-- explored) or "Empty" are these (WorldTooltipsSystem::UpdateItemVMWorldTooltip; both read in the Mac
+-- program, 2026-12-28). An inventory alone is no container: the pods of the Nautiloid's first room hold
+-- a ring or a letter in the level file, but using one only makes the character say a line
+-- (StoryUse), so they stayed "container, not searched" however often the player used them.
+-- nil when the actions cannot be read.
+function M.openable(entity)
+    local actions=soft(function() return entity.UseAction.UseActions end)
+    if actions==nil then return nil end
+    for _,action in ipairs(actions) do
+        if tostring(soft(function() return action.Type end))=="OpenClose" then return true end
+    end
+    return false
+end
 local hazardous={Fire=true,Hellfire=true,HolyFire=true,TrialFire=true,Lava=true,Acid=true,CausticBrine=true,
     Poison=true,WyvernPoison=true,PurpleWormPoison=true,SerpentVenom=true,WaterElectrified=true,BloodElectrified=true,
     WaterFrozen=true,BloodFrozen=true,Grease=true,Web=true,ShadowCursedVines=true,SpikeGrowth=true,
@@ -2177,6 +2192,28 @@ function M.new()
         out.concentration=s and statName(s) or nil
         return out
     end
+    local ONE={enemies="enemy",allies="ally",neutrals="neutral",corpses="corpse",containers="container",doors="door",
+        exits="exit",objects="object",items="item",hazards="hazard",traps="trap",markers="marker",marks="mark"}
+    function h.kindName(kind) return ONE[kind] and h.translate("One"..kind,ONE[kind]) or h.translate("World"..kind,kind) end
+    local function holds(components) return (components["eoc::inventory::OwnerComponent"] or components.InventoryOwner)~=nil end
+    -- M.openable, kept with the entity's other facts. A thing whose use actions cannot be read is taken
+    -- for what its inventory says.
+    local function opens(entity,kept)
+        if kept.openable==nil then
+            local openable=false
+            if kept.components.UseAction then
+                openable=M.openable(entity)
+                if openable==nil then openable=holds(kept.components) end
+            end
+            kept.openable=openable
+        end
+        return kept.openable
+    end
+    -- What was last known of a container's inside, by its id. Far off the client lets go of the inventory and
+    -- of the opened mark (it keeps the use actions), and an emptied chest came back as "object, seen
+    -- earlier" (the player's log, 2026-12-28). Never saved: a savegame loaded from before has it full
+    -- again, and every load begins a new Lua session.
+    h.insideKnown={}
     local function record(entity,id,kind)
         local position=_G.Nav.positionOf(entity)
         if not position then return nil end
@@ -2198,11 +2235,13 @@ function M.new()
             local breakable=isItem and components.Health and components.CanBeTargeted
                 and not components["eoc::item_template::CanMoveComponent"]
                 and (soft(function() return entity.Health.Hp end) or 0)>0
+            -- An inventory alone offers nothing either: the ribcages of the dungeons hold loot nobody can
+            -- take, and were listed as containers never searched. What can be broken (spider cocoons,
+            -- the mithral veins) stays, as a breakable object.
             if isItem and (components.InteractionDisabled or components["eoc::item_template::DestroyedComponent"]
                 or not (breakable or components.UseAction or components["eoc::item_template::CanMoveComponent"] or components.Ladder
                     or components.IsDoor or components.Door or components["eoc::item::PortalComponent"] or components.ItemPortal
-                    or components.LevelTransition or components.Trap or components.CanInteract
-                    or components["eoc::inventory::OwnerComponent"] or components.InventoryOwner)) then
+                    or components.LevelTransition or components.Trap or components.CanInteract)) then
                 return nil
             end
             if components.IsDoor or components.Door then kind="doors"
@@ -2214,13 +2253,15 @@ function M.new()
             -- beach, looted and empty, came back "container, not searched" once out of sight).
             elseif components["ecl::Character"] or components.ClientCharacter then
                 kind=component(entity,"Death") and "corpses" or "neutrals"
-            elseif components["eoc::inventory::OwnerComponent"] or components.InventoryOwner then kind="containers"
+            elseif opens(entity,kept) then kind="containers"
             elseif components.CanInteract or components.UseAction or breakable then kind="objects"
             elseif components["ecl::Item"] or components.ClientItem then kind="items"
             else return nil end
         end
+        -- One nameless thing is said in the singular ("object", not "Interactables" or "Objects").
         local mark=h.traders and h.traders[id]
-        local name=kept.name or (type(mark)=="string" and mark) or h.translate("World" .. kind, kind)
+        mark=type(mark)=="string" and mark or nil
+        local name=kept.name or mark or h.kindName(kind)
         -- Furniture and tableware have their own subcategories (a11y-world, hideFurnishings).
         if (kind=="objects" or kind=="items") and kept.clutter==nil then kept.clutter=M.clutter(entity) or false end
         local clutter=(kind=="objects" or kind=="items") and kept.clutter or nil
@@ -2258,10 +2299,12 @@ function M.new()
         elseif kind=="containers" then
             if components.HasOpened or components["eoc::item::HasOpenedComponent"] then
                 local items=_G.Nav.contentsOf and soft(function() return _G.Nav.contentsOf(entity) end)
-                if type(items)=="table" and #items==0 then contents="empty" end
-            else
-                contents="unsearched"
-            end
+                if type(items)=="table" then
+                    if #items==0 then contents="empty" end
+                    h.insideKnown[id]=contents or false
+                end
+            elseif holds(components) then contents="unsearched"; h.insideKnown[id]=contents
+            else contents=h.insideKnown[id] or nil end
         end
         local look=not character and looks(entity,id,name,kind,state,position) or {}
         local creature=character and kind~="corpses" and creatureLooks(entity) or {}
@@ -2277,6 +2320,7 @@ function M.new()
             -- One of the player's own party (the client's PartyMember, as partyHolds reads it),
             -- not any ally: the player knows the party by name, an allied stranger they do not.
             party=kind=="allies" and component(entity,"PartyMember")~=nil or nil,
+            unnamed=kept.name==nil and mark==nil or nil,
             poi=components["eoc::item::MapMarkerStyleComponent"]==true or components.MapMarkerStyle==true,
             breakable=kind=="objects" and components.Health and components.CanBeTargeted
                 and not (components.UseAction or components.CanInteract or components["eoc::item_template::CanMoveComponent"]) or nil,
@@ -4529,15 +4573,18 @@ function M.new()
             for _,item in ipairs(out) do
                 if kept(item.kind) and item.entity and not item.party then
                     local old=memory.rows[item.id]
-                    if not old or old.name~=item.name or old.kind~=item.kind or type(old.position)~="table"
+                    -- A name not read yet (the thing still streams in) never replaces one that was.
+                    local name=not item.unnamed and item.name or old and old.name or nil
+                    if not old or old.name~=name or old.kind~=item.kind or type(old.position)~="table"
                         or distance(old.position,item.position)>0.5
                         or old.story~=item.story or old.storyInside~=item.storyInside
                         or old.clutter~=item.clutter then
-                        remember({"objects",memoryLevel,"rows",item.id},{name=item.name,kind=item.kind,position=copy(item.position),
+                        remember({"objects",memoryLevel,"rows",item.id},{name=name,kind=item.kind,position=copy(item.position),
                             story=item.story,storyInside=item.storyInside,clutter=item.clutter})
                     end
                 end
             end
+            local kindWords={}
             for id,row in pairs(memory.rows) do
                 if not h.visible[id] and kept(row.kind) and type(row.position)=="table" and away(from,row.position)<=within and onMap(row.position) then
                     -- Re-read the object when the client still holds it; a far one the client has
@@ -4550,9 +4597,11 @@ function M.new()
                     -- or a buried chest not yet found. Both are read live, not from the kept facts.
                     -- Both are passed over, not forgotten: the memory is the playthrough's, and a
                     -- save loaded from before puts the object back where it lay, "seen earlier" again.
-                    -- The server is asked too (h.askGone), since the client is not always told.
+                    -- The server is asked too (h.askGone), since the client is not always told: a thing laid
+                    -- on a stack in the bag is no thing of its own any more, and the client only holds
+                    -- it no longer (a potion, a second shell of a kind, live 2026-12-28).
                     local gone=h.askGone(id) or entity~=nil and (component(entity,"Invisibility")~=nil
-                        or soft(function() return entity.InventoryMember.Inventory end)~=nil)
+                        or component(entity,"InventoryMember")~=nil)
                     -- A remembered person the client no longer holds is passed over, not
                     -- forgotten: a summon that expired would otherwise stay "seen earlier" for
                     -- good, and one only out of the client's range comes back once loaded.
@@ -4577,8 +4626,13 @@ function M.new()
                     elseif item and (PERSON_KINDS[item.kind] or not REMEMBER[item.kind]) then item=nil end
                     if entity and not item and not gone then remember({"objects",memoryLevel,"rows",id},nil)
                     elseif not gone then
-                        item=item or {id=id,name=row.name,kind=row.kind,position=copy(row.position),visible=true,
-                            clutter=row.clutter}
+                        -- By the name it had when it was seen. Far away the client knows less of a thing, and
+                        -- a pod became "Objects", the rune slate a "rune tablet" (2026-12-28). A row from
+                        -- before that day may hold the word for its kind in place of a name.
+                        kindWords[row.kind]=kindWords[row.kind] or h.translate("World"..row.kind,row.kind)
+                        local known=row.name~=kindWords[row.kind] and row.name or nil
+                        item=item or {id=id,kind=row.kind,position=copy(row.position),visible=true,clutter=row.clutter}
+                        item.name=known or item.name or h.kindName(row.kind)
                         item.remembered=true; item.marker=true; item.near=3
                         item.story=item.story or row.story; item.storyInside=item.storyInside or row.storyInside
                         -- Out of sight a flame or glow is not seen, as a door's state is not.

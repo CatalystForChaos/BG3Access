@@ -822,6 +822,19 @@ The scanner speaks the state a sighted player sees, in the game's own words:
   never opened. This mirrors the game's `ContainerState` in `WorldTooltips.xaml`, which shows
   "Name - Empty" and "Name*". The client reads `HasOpened` and the contents; contents of a
   never-opened container are not trusted, because they may not be replicated yet.
+  What is a container is the game's own rule too: one of the item's use actions is `OpenClose`
+  (`ecl::Item::IsContainer`; the tooltip sets its marks on nothing else, `M.openable` in
+  `a11y-world-host.lua`). Until 2026-12-28 an inventory was enough, and the pods of the
+  Nautiloid's first room, which hold a ring or a letter in the level file but only make the
+  character say a line, stayed "container, not searched" however often they were used. In the
+  whole game 150 placed objects hold something and do not open. The 81 with a use action are
+  objects now (34 of them skeletons of Act 2 a narrator speaks about). Of the rest, 40 have hit
+  points (spider cocoons, the mithral veins) and are said as objects that can be broken; 29
+  (ribcages above all) nobody can hover or use, and they are not listed. The server's item flag
+  `IsContainer` is no help: chests not touched yet lack it.
+  Far off the client lets go of a container's inventory and of `HasOpened`, not of its use
+  actions. It stays a container, in the state it was last known in this session
+  (`h.insideKnown`); an emptied chest used to come back as "object, seen earlier".
 
 Levers and switches have no state in their templates (all of them are `StoryUse`), and many
 lever puzzles keep their meaning in a story database of their own (for example
@@ -1197,7 +1210,7 @@ without listing anything across the level. The sight snapshot marks, with the ga
 `Osi.IsStoryItem`, a story item lying in sight (`story`) and a body or container in sight
 that holds one, one container deep (`storyInside`); living characters are skipped, since the
 party carries story items too. The row then says the game's own "story item"
-(`h489da407g8c63g442bgb59dg4f13763ceedd`): "Dead Thrall, corpses, not searched, inside: story
+(`h489da407g8c63g442bgb59dg4f13763ceedd`): "Dead Thrall, corpse, not searched, inside: story
 item". A sighted player cannot see a body's contents before searching it, so this is a hint
 beyond the screen and can be turned off. Live check: the server finds the rune in the Dead
 Thrall; the spoken row is not yet heard in play.
@@ -1474,7 +1487,7 @@ Both are navigation settings (Ctrl+Shift+M), on by default, so a player who want
 the screen gives a sighted player can turn them off, as with story item hints.
 
 **Remember seen objects.** Doors, containers, usable objects, items, exits, traps and bodies
-that were in sight stay in the scanner once out of sight, as "Chest, containers, seen
+that were in sight stay in the scanner once out of sight, as "Chest, container, seen
 earlier, ...", at the place they were last seen and within the scanner range. Living
 characters were not remembered at first, since they move. A body remembered and alive again (most likely a fight
 reloaded: the memory file does not go back with the save) is forgotten, not listed. On
@@ -1525,7 +1538,7 @@ re-read on every scan: one picked up or no longer usable is forgotten, and an em
 drops out with "Hide searched empty containers and bodies". I or Delete walk to it (the
 game's approach to the object, or within 3 m of where it was last seen). The setting takes an
 emptied one out of the lists, not out of the world: the exploration cursor resting on it, or
-the pad's target passing over it, says "Imp, corpses, empty" without a place in a list. Before
+the pad's target passing over it, says "Imp, corpse, empty" without a place in a list. Before
 2026-12-03 the pad's target found it nowhere and said its bare name, which a player took for
 a body still worth searching.
 It is not lost to the lists either: a subcategory of its own, "searched", the last under

@@ -32,8 +32,8 @@ local upper=entity("upper",{0,6,0},{["ecl::Character"]=true,["esv::Character"]=t
 local hidden=entity("hidden",{0,0,1},{["ecl::Item"]=true})
 local door=entity("door",{1,0,0},{["ecl::Item"]=true,["eoc::item::DoorComponent"]=true,Door=true,["eoc::lock::LockComponent"]=true})
 local openDoor=entity("openDoor",{2,0,0},{["ecl::Item"]=true,["eoc::item::DoorComponent"]=true,Door=true})
-local chest=entity("chest",{1,0,1},{["ecl::Item"]=true,InventoryOwner=true})
-local looted=entity("looted",{1,0,2},{["ecl::Item"]=true,InventoryOwner=true,HasOpened=true})
+local chest=entity("chest",{1,0,1},{["ecl::Item"]=true,InventoryOwner=true,UseAction=true}); chest.UseAction={UseActions={{Type="OpenClose"}}}
+local looted=entity("looted",{1,0,2},{["ecl::Item"]=true,InventoryOwner=true,UseAction=true,HasOpened=true}); looted.UseAction=chest.UseAction
 -- Bodies: one with no inventory at all (nothing to search), one never searched.
 local bareBody=entity("bareBody",{2,0,2},{["ecl::Character"]=true}); bareBody.Death={}
 local lootBody=entity("lootBody",{2,0,3},{["ecl::Character"]=true,["esv::Character"]=true,InventoryOwner=true}); lootBody.Death={}
@@ -719,6 +719,56 @@ do
     row=nil; for _,entry in ipairs(h.scan({0,0,0},10,actor)) do if entry.id=="lootBody" then row=entry end end
     check(row and row.contents=="unsearched","a body without the opened flag stays unsearched")
     lootBody.Loot=nil; lootBody.bodyItems=nil; _G.Nav=nav
+end
+-- What the game opens as a container is one, not what has an inventory (live 2026-12-28: the pods of
+-- the Nautiloid's first room, used a dozen times and still "container, not searched").
+do
+    local function seen(id,components,uses,hp)
+        local e=entity(id,{1,0,1},components); e.UseAction=uses and {UseActions=uses} or nil
+        e.Health=hp and {Hp=hp,MaxHp=hp} or nil
+        h.visible[id]="visible"
+        local row; for _,entry in ipairs(h.scan({0,0,0},10,actor)) do if entry.id==id then row=entry end end
+        h.visible[id]=nil; h.facts[id]=nil; entities[id]=nil
+        return row
+    end
+    local pod=seen("pod",{["ecl::Item"]=true,InventoryOwner=true,UseAction=true},{{Type="StoryUse"}})
+    check(pod and pod.kind=="objects" and pod.contents==nil,"a pod the game does not open is an object, and never unsearched")
+    local both=seen("both",{["ecl::Item"]=true,InventoryOwner=true,UseAction=true},{{Type="StoryUse"},{Type="OpenClose"}})
+    check(both and both.kind=="containers" and both.contents=="unsearched","one opening action among several makes a container")
+    local ribs=seen("ribs",{["ecl::Item"]=true,InventoryOwner=true})
+    check(ribs==nil,"loot in a thing nobody can use is not listed")
+    local loose=seen("loose",{["ecl::Item"]=true,InventoryOwner=true,["eoc::item_template::CanMoveComponent"]=true})
+    check(loose and loose.kind=="items" and loose.contents==nil,"one that can only be moved is an item")
+    local jar=seen("jar",{["ecl::Item"]=true,InventoryOwner=true,CanBeTargeted=true,Health=true})
+    check(jar==nil,"without hit points it cannot be broken either")
+    local vein=seen("vein",{["ecl::Item"]=true,InventoryOwner=true,CanBeTargeted=true,Health=true},nil,10)
+    check(vein and vein.kind=="objects" and vein.breakable and vein.contents==nil,"loot in a thing that can be broken: an object, and breakable")
+    local blind=seen("blind",{["ecl::Item"]=true,InventoryOwner=true,UseAction=true})
+    check(blind and blind.kind=="containers" and blind.contents=="unsearched","use actions that cannot be read leave the inventory's word")
+    blind=seen("lever",{["ecl::Item"]=true,UseAction=true})
+    check(blind and blind.kind=="objects","and without an inventory it stays an object")
+end
+-- Far off the client lets go of a container's inventory and of its opened mark, not of its use
+-- actions: it stays a container, in the state it was last known in.
+do
+    local function far(e)
+        local components=e._components
+        e._components={["ecl::Item"]=true,UseAction=true}; h.facts[e.Uuid.EntityUuid]=nil
+        local row; for _,entry in ipairs(h.scan({0,0,0},10,actor)) do if entry.id==e.Uuid.EntityUuid then row=entry end end
+        e._components=components; h.facts[e.Uuid.EntityUuid]=nil
+        return row
+    end
+    local emptied=far(looted)
+    check(emptied and emptied.kind=="containers" and emptied.contents=="empty","an emptied chest stays empty from afar")
+    local full=far(chest)
+    check(full and full.kind=="containers" and full.contents=="unsearched","one never opened stays unsearched")
+    h.insideKnown.chest=nil
+    full=far(chest)
+    check(full and full.kind=="containers" and full.contents==nil,"one whose inside was never known claims nothing")
+    looted._components.HasOpened=nil; h.facts.looted=nil
+    local row; for _,entry in ipairs(h.scan({0,0,0},10,actor)) do if entry.id=="looted" then row=entry end end
+    check(row and row.contents=="unsearched","what the client holds again counts, not what was known")
+    looted._components.HasOpened=true; h.facts.looted=nil; h.scan({0,0,0},10,actor)
 end
 local queriedHidden=false; for _,id in ipairs(reads) do if id=="hidden" then queriedHidden=true end end
 check(not queriedHidden,"scanner never resolves a hidden entity")
@@ -1650,6 +1700,32 @@ check(h.resolve("chest",actor)==remembered,"a remembered object resolves for wal
 local noMemory=true
 for _,entry in ipairs(h.scan({0,0,0},10,actor,{})) do if entry.id=="chest" then noMemory=false end end
 check(noMemory,"with the setting off nothing out of sight is remembered")
+-- What was seen keeps the name it had: far away the client may know the thing by another one, or by
+-- none, and "Objects" was said for a pod (2026-12-28). A kind without a name is said in the singular.
+do
+    local nameOf=_G.Nav.nameOf
+    local function listed() for _,entry in ipairs(h.scan({0,0,0},10,actor,options)) do if entry.id=="chest" then return entry end end end
+    local function renew() h.facts={} end
+    _G.Nav.nameOf=function(e) if e==entities.chest then return nil end return nameOf(e) end; renew()
+    local row=listed()
+    check(row and row.remembered and row.name=="chest","one whose name is not at hand keeps the one it was seen with: "..tostring(row and row.name))
+    _G.Nav.nameOf=function(e) if e==entities.chest then return "Box" end return nameOf(e) end; renew()
+    row=listed()
+    check(row and row.name=="chest","and so does one that goes by another name from afar: "..tostring(row and row.name))
+    -- In sight without its name yet: what is remembered is not overwritten by the word for its kind.
+    _G.Nav.nameOf=function(e) if e==entities.chest then return nil end return nameOf(e) end; renew()
+    h.visible.chest=wasVisible; row=listed()
+    check(row and not row.remembered and row.name=="container","in sight a nameless container is one container: "..tostring(row and row.name))
+    h.visible.chest=nil; renew(); row=listed()
+    check(row and row.name=="chest","the remembered name stands: "..tostring(row and row.name))
+    -- A file written before that day may hold the plural word for the kind; then the thing's own name counts.
+    _G.Nav.nameOf=nameOf; renew()
+    local function stored(name) for _,store in pairs(_G.Knowledge.get("objects")) do if store.rows and store.rows.chest then store.rows.chest.name=name end end end
+    stored("containers")
+    row=listed()
+    check(row and row.name=="chest","an old entry without a name takes the thing's own: "..tostring(row and row.name))
+    stored("chest")
+end
 -- One the game takes out of the world is not listed (2026-12-08: the windmill's rope, taken off
 -- stage once used, stayed "seen earlier"): the game holds it invisible. It is kept in memory: a
 -- save from before puts it back, and it is "seen earlier" again.
@@ -1781,7 +1857,7 @@ do
     -- The reach is across the ground, as the cursor's leash: a chest 49 m out and 12 m below,
     -- where the cursor goes, is listed in sight and remembered; without the reach the range
     -- is measured as before.
-    local low=entity("lowChest",{0,-12,49},{["ecl::Item"]=true,InventoryOwner=true})
+    local low=entity("lowChest",{0,-12,49},{["ecl::Item"]=true,InventoryOwner=true,UseAction=true}); low.UseAction=chest.UseAction
     local function lowListed(reach)
         for _,entry in ipairs(h.scan({0,0,0},50,actor,options,reach)) do if entry.id=="lowChest" then return entry end end
     end
@@ -1877,6 +1953,12 @@ entities.chest=nil
 local kept
 for _,entry in ipairs(h.scan({0,0,0},10,actor,options)) do if entry.id=="chest" then kept=entry end end
 check(kept and kept.remembered and kept.name=="chest","an object the client no longer holds is kept as last seen")
+-- One laid on a stack in the bag is no thing of its own any more (a potion, a second shell, live
+-- 2026-12-28): the client only lacks it, the server knows that it is gone.
+h.gone={chest=true}; kept=nil
+for _,entry in ipairs(h.scan({0,0,0},10,actor,options)) do if entry.id=="chest" then kept=entry end end
+check(kept==nil,"unless the server says it has gone")
+h.gone={}
 entities.chest=chest
 chest._components["eoc::inventory::MemberComponent"]=true; chest.InventoryMember={Inventory="bag"}
 h.forgetFacts("chest") -- the game's InventoryMember event
